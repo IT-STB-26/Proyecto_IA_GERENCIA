@@ -61,7 +61,8 @@ function countPeople(people: StaffEmployee[]) {
   return { biometricMarked: people.filter(p => p.biometricMarked).length, biometricEntry: people.filter(p => p.biometricEntry).length,
     biometricReview: people.filter(p => p.biometricReview).length, biometricWithoutPayment: people.filter(p => p.biometricMarked && !p.hasPositivePayment).length,
     checkedPeople: people.filter(p => p.hasCheck).length, total: people.length, present, absent, provisionalAbsent, derivedAbsent: people.filter(person => person.status === 'absent' && person.derivedAbsence).length, confirmedAbsent: people.filter(person => person.status === 'absent' && person.absenceRecorded).length, pending, conflict, excused: count('excused'), off: count('off'), noProduction: count('noProduction'),
-    absenceRate: !pending && !conflict && !people.some(person => person.status === 'present' && !person.biometricEntry) && present + absent > 0 ? absent / (present + absent) * 100 : null };
+    // Inasistencia = faltas / (padrón − justificados), igual que el backend; en vivo.
+    absenceRate: (() => { const base = people.length - count('excused') - count('off') - count('noProduction'); return base > 0 ? absent / base * 100 : null; })() };
 }
 const tableSx = {
   '& th, & td': { px: { xs: 0.75, sm: 1.5 }, py: 0.8, fontSize: { xs: 11, sm: 12.5 }, fontVariantNumeric: 'tabular-nums' },
@@ -250,12 +251,13 @@ export default function ProductionStaffPanel({ userId }: { userId: string }) {
           { label: 'Marca sin entrada', value: formatValue(counts.biometricReview), detail: 'Revisar', color: '#b45309', onClick: () => evidence('review') },
           { label: 'Chequeados', value: formatValue(counts.checkedPeople), detail: 'STB · personas únicas', color: '#6366f1', onClick: () => evidence('checks') },
           { label: 'Marca sin pesado', value: formatValue(counts.biometricWithoutPayment), detail: 'Sin pago positivo', color: '#0284c7', onClick: () => evidence('unpaid') },
-          { label: 'Faltaron · X', value: absenceAvailable ? formatValue(counts.absent) : '—', detail: 'Registradas en Payroll', color: '#dc2626', onClick: () => setStaffGroupSelection({ label: 'Faltas registradas', rows: people.filter(person => person.status === 'absent') }) },
+          { label: 'Faltaron · X', value: absenceAvailable ? formatValue(counts.absent) : '—', detail: 'Sin chequeo, pesa ni entrada', color: '#dc2626', onClick: () => setStaffGroupSelection({ label: 'Faltaron', rows: people.filter(person => person.status === 'absent') }) },
+          { label: 'Inasistencia', value: counts.absenceRate === null ? '—' : `${formatValue(counts.absenceRate, 'decimal')}%`, detail: date === today ? 'En vivo · sin justificados' : 'Sin justificados', color: '#b91c1c', onClick: () => setStaffGroupSelection({ label: 'Faltaron', rows: people.filter(person => person.status === 'absent') }) },
           { label: 'Personal total', value: formatValue(counts.total), detail: 'Padrón temporal', color: '#475569', onClick: () => evidence('') },
         ];
         const tileSx = { textAlign: 'left', display: 'block', px: 1.25, py: 0.9, borderRadius: 2, minWidth: 0, '&:hover': { bgcolor: '#f8fafc' } } as const;
         return <Paper variant="outlined" sx={{ borderRadius: 2.5, borderColor: '#e2e8f0', p: 0.5 }}>
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))', lg: 'repeat(7, minmax(0, 1fr))' } }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))', lg: 'repeat(8, minmax(0, 1fr))' } }}>
             {tiles.map(tile => <ButtonBase key={tile.label} onClick={tile.onClick} sx={tileSx}>
               <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontSize: 11 }}>{tile.label}</Typography>
               <Typography fontWeight={800} color={tile.color} sx={{ fontSize: 22, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>{tile.value}</Typography>
@@ -398,8 +400,8 @@ function StaffHistory({ data, includedWeekdays, onDay }: { data: StaffHistoryRes
   const weekdays = weekdayLabels.flatMap((label, index) => {
     if (!includedWeekdays.includes(index)) return [];
     const days = closed.filter(day => (day.absenceDataAvailable ?? absenceAvailable) && new Date(`${day.day}T12:00:00Z`).getUTCDay() === index);
-    const attendance = days.reduce((sum, day) => sum + day.present + day.absent, 0);
-    const complete = absenceAvailable && days.every(day => !day.pending && !day.conflict);
+    const attendance = days.reduce((sum, day) => sum + day.total - day.excused - day.off - day.noProduction, 0);
+    const complete = absenceAvailable;
     const absenceRate = complete && attendance > 0 ? days.reduce((sum, day) => sum + day.absent, 0) / attendance * 100 : null;
     return [{ label, absenceRate, count: days.length, total: days.reduce((sum, day) => sum + day.absent, 0), average: days.length ? days.reduce((sum, day) => sum + day.absent, 0) / days.length : null }];
   });

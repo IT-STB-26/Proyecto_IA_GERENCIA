@@ -22,7 +22,7 @@ const toHoso = (value: number | undefined): number => (value ?? 0) / WSO_A_HOSO_
 
 export default function CompraMateriaPrimaPage({ userId }: { userId: string }) {
   const [showDetalle, setShowDetalle] = useState(false);
-  const [periodReport, setPeriodReport] = useState<'dia' | 'semana' | null>(null);
+  const [periodReport, setPeriodReport] = useState<'dia' | 'semana' | 'mes' | null>(null);
   const [hiddenProveedores, setHiddenProveedores] = useHiddenProveedores(userId);
   const excludedProveedores = useMemo(
     () => Array.from(hiddenProveedores).sort().join(','),
@@ -74,6 +74,10 @@ export default function CompraMateriaPrimaPage({ userId }: { userId: string }) {
           ,<ToggleButton key="semana" value="semana" selected={periodReport === 'semana'} aria-label="Ver reporte semanal"
             onClick={() => setPeriodReport((value) => value === 'semana' ? null : 'semana')}>
             <CalendarMonthOutlinedIcon sx={{ fontSize: 14, mr: 0.5 }} />Semanal
+          </ToggleButton>
+          ,<ToggleButton key="mes" value="mes" selected={periodReport === 'mes'} aria-label="Ver reporte mensual"
+            onClick={() => setPeriodReport((value) => value === 'mes' ? null : 'mes')}>
+            <CalendarMonthOutlinedIcon sx={{ fontSize: 14, mr: 0.5 }} />Mensual
           </ToggleButton>
           ,<ToggleButton key="detalle" value="detalle" selected={showDetalle} aria-label="Ver detalle por talla" onClick={() => setShowDetalle((value) => !value)}>
             {showDetalle ? <VisibilityOffOutlinedIcon sx={{ fontSize: 14, mr: 0.5 }} /> : <VisibilityOutlinedIcon sx={{ fontSize: 14, mr: 0.5 }} />}

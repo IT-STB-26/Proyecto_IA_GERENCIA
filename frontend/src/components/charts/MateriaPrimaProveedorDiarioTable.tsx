@@ -21,7 +21,7 @@ interface SourceRow {
   librasHoso: number;
 }
 
-type Period = 'dia' | 'semana';
+type Period = 'dia' | 'semana' | 'mes';
 
 function startOfIsoWeek(value: string): string {
   const date = new Date(`${value}T00:00:00Z`);
@@ -58,9 +58,16 @@ export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, peri
       fechaFinal: end.format('YYYY-MM-DD'),
     };
   }, []);
+  const monthlyRange = useMemo(() => {
+    const end = dayjs();
+    return {
+      fechaInicial: end.startOf('year').format('YYYY-MM-DD'),
+      fechaFinal: end.format('YYYY-MM-DD'),
+    };
+  }, []);
   const { data, isLoading, isError, error } = useWidgetData(
     'compra-mp-por-proveedor-dia',
-    period === 'semana' ? weeklyRange : undefined,
+    period === 'semana' ? weeklyRange : period === 'mes' ? monthlyRange : undefined,
   );
   const rows = useMemo(
     () => ((data ?? []) as unknown as SourceRow[]).filter((row) => !hiddenProviders.has(row.proveedor)),
@@ -77,10 +84,16 @@ export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, peri
         monday.setUTCDate(monday.getUTCDate() - offset * 7);
         periodos.set(monday.toISOString().slice(0, 10), new Map());
       }
+    } else if (period === 'mes') {
+      const lastMonth = Number(monthlyRange.fechaFinal.slice(5, 7));
+      const year = monthlyRange.fechaFinal.slice(0, 4);
+      for (let month = 1; month <= lastMonth; month += 1) {
+        periodos.set(`${year}-${String(month).padStart(2, '0')}`, new Map());
+      }
     }
     const totalesProveedor = new Map<string, number>();
     for (const row of rows) {
-      const periodKey = period === 'semana' ? startOfIsoWeek(row.fecha) : row.fecha;
+      const periodKey = period === 'semana' ? startOfIsoWeek(row.fecha) : period === 'mes' ? row.fecha.slice(0, 7) : row.fecha;
       const valores = periodos.get(periodKey) ?? new Map<string, number>();
       valores.set(row.proveedor, (valores.get(row.proveedor) ?? 0) + Number(row.librasHoso));
       periodos.set(periodKey, valores);
@@ -92,19 +105,23 @@ export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, peri
       totalesProveedor,
       totalGeneral: rows.reduce((sum, row) => sum + Number(row.librasHoso), 0),
     };
-  }, [rows, period, weeklyRange.fechaFinal]);
+  }, [rows, period, weeklyRange.fechaFinal, monthlyRange.fechaFinal]);
 
   const isWeekly = period === 'semana';
+  const isMonthly = period === 'mes';
+  const isFixedRange = isWeekly || isMonthly;
+  const periodLabel = isMonthly ? 'Mensual' : isWeekly ? 'Semanal' : 'Diario';
+  const periodNoun = isMonthly ? 'mes' : isWeekly ? 'semana' : 'día';
 
   return <Box sx={{ minWidth: 0, width: '100%' }}>
-    <Typography variant="subtitle2" fontWeight={800} sx={{ fontSize: 13, mb: 0.25 }}>Materia Prima por Proveedor — {isWeekly ? 'Semanal' : 'Diario'}</Typography>
+    <Typography variant="subtitle2" fontWeight={800} sx={{ fontSize: 13, mb: 0.25 }}>Materia Prima por Proveedor — {periodLabel}</Typography>
     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.9 }}>
-      {isWeekly ? 'Semanas (lunes a domingo)' : 'Fechas'} del rango seleccionado · valores en lbs HOSO (WSO ÷ 0.65)
+      {isMonthly ? 'Meses del año en curso (enero a la fecha)' : isWeekly ? 'Últimas 12 semanas (lunes a domingo)' : 'Fechas del rango seleccionado'} · valores en lbs HOSO (WSO ÷ 0.65)
     </Typography>
     {isLoading && <Skeleton variant="rounded" height={260} />}
-    {isError && <Alert severity="error" sx={{ py: 0.5 }}>Error al cargar el detalle {isWeekly ? 'semanal' : 'diario'}: {error instanceof Error ? error.message : 'desconocido'}</Alert>}
-    {!isLoading && !isError && rows.length === 0 && !isWeekly && <Alert severity="info" sx={{ py: 0.5 }}>Sin materia prima de proveedores visibles en el rango seleccionado.</Alert>}
-    {!isLoading && !isError && (rows.length > 0 || isWeekly) && <TableContainer sx={{ maxHeight: 460, borderRadius: 1, minWidth: 0, maxWidth: '100%', overflowX: 'auto', border: '1px solid rgba(148, 163, 184, 0.18)' }}>
+    {isError && <Alert severity="error" sx={{ py: 0.5 }}>Error al cargar el detalle {periodLabel.toLowerCase()}: {error instanceof Error ? error.message : 'desconocido'}</Alert>}
+    {!isLoading && !isError && rows.length === 0 && !isFixedRange && <Alert severity="info" sx={{ py: 0.5 }}>Sin materia prima de proveedores visibles en el rango seleccionado.</Alert>}
+    {!isLoading && !isError && (rows.length > 0 || isFixedRange) && <TableContainer sx={{ maxHeight: 460, borderRadius: 1, minWidth: 0, maxWidth: '100%', overflowX: 'auto', border: '1px solid rgba(148, 163, 184, 0.18)' }}>
       <Table size="small" stickyHeader sx={{
             '& tr > :first-child': {
               position: 'sticky',
@@ -113,9 +130,9 @@ export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, peri
             },
           }}>
         <TableHead><TableRow>
-          <TableCell sx={{ ...HEADER_SX, position: 'sticky', left: 0, zIndex: 4, minWidth: isWeekly ? 210 : 125 }}>{isWeekly ? 'Semana' : 'Fecha'}</TableCell>
+          <TableCell sx={{ ...HEADER_SX, position: 'sticky', left: 0, zIndex: 4, minWidth: isWeekly ? 210 : 125 }}>{isMonthly ? 'Mes' : isWeekly ? 'Semana' : 'Fecha'}</TableCell>
           {report.proveedores.map((proveedor) => <TableCell key={proveedor} align="right" sx={HEADER_SX}>{proveedor}</TableCell>)}
-          <TableCell align="right" sx={HEADER_SX}>Total {isWeekly ? 'semana' : 'día'}</TableCell>
+          <TableCell align="right" sx={HEADER_SX}>Total {periodNoun}</TableCell>
         </TableRow></TableHead>
         <TableBody>
           {report.periodos.map(([fecha, valores]) => <TableRow key={fecha} hover>

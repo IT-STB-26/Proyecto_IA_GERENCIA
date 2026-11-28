@@ -19,6 +19,15 @@ las marcas independientemente del estado final. Los pagos no prueban presencia.
 Sin evidencia queda pendiente en cualquier fecha; solo las faltas explícitas de Payroll
 cuentan como faltas. No se deducen faltas por no haber llegado todavía al turno nocturno.
 
+## Inasistencia (en vivo)
+
+- **Faltaron**: personas del padrón sin chequeo, sin pesa y sin entrada biométrica, y sin justificación en
+  Payroll. Quien entró por biométrico pero no tiene chequeo ni pesa **no** cuenta como falta.
+- **Justificados**: permiso/incapacidad, descanso/vacaciones y sin producción (novedades de Payroll).
+- **Inasistencia = Faltaron ÷ (Padrón − Justificados)**. Se calcula en vivo; el día en curso baja a medida
+  que entran chequeos (p. ej. turno B).
+- Validación: 25/11/2026 67 faltas (6.58%), 26/11/2026 83 faltas (7.87%).
+
 ## Obra y Auxiliares (según STB)
 
 Las tarjetas por tipo de personal salen de STB, no del puesto de Payroll ni del biométrico:

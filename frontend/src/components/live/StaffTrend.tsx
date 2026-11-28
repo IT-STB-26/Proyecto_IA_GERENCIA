@@ -60,7 +60,7 @@ function summarize(period: Period, days: StaffHistoryDay[], included: number[], 
   return {
     period, closed: period.end < today, days: n,
     present: n ? present / n : null, absent: absenceAvailable ? absent / n : null,
-    rate: absenceAvailable && counted.every(day => day.absenceRate !== null) && present + absent > 0 ? absent / (present + absent) * 100 : null,
+    rate: (() => { const base = sum('total') - sum('excused') - sum('off') - sum('noProduction'); return absenceAvailable && base > 0 ? absent / base * 100 : null; })(),
     roster: last?.total ?? null,
     presentMachine: n ? sum('presentMachine') / n : null, presentSupervisor: n ? sum('presentSupervisor') / n : null,
     presentProduction: n ? sum('presentProduction') / n : null, presentAuxiliary: n ? sum('presentAuxiliary') / n : null,

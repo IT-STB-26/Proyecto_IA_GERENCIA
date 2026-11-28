@@ -145,11 +145,13 @@ export function buildStaffEmployees(rows: PayrollStaffRow[], day: string, _now =
     const explicitShift = stbShift(checkRows);
     const shiftOfDay = explicitShift ?? (checkRows.length || weighedToday ? 'A' : null);
     const productionShift = shiftOfDay ? { shift: shiftOfDay, basis: explicitShift ? 'TA/TB de la línea o actividad del chequeo del día' : 'Línea/actividad sin TA/TB: se toma Turno A', active: true, entranceDeadline: null, nightEnd: null } : undefined;
-    // Sin programación de turno, ausencia de evidencia no crea una falta.
-    const derivedAbsence = false;
-    if (status === 'pending' && biometricReview) status = 'conflict';
+    // Falta según STB: sin chequeo, sin pesa, sin entrada biométrica y sin justificación (permiso, descanso…).
+    // Quien entró por biométrico sin chequeo ni pesa no cuenta como falta. Se evalúa en vivo.
+    const derivedAbsence = !identityMismatch && status === 'pending';
+    if (derivedAbsence) status = 'absent';
     const reason = identityMismatch ? 'El código coincide pero los nombres difieren; revisar identidad.'
       : status === 'conflict' ? biometricReview && !hasAttendance && states.size === 0 ? 'Marca biométrica sin entrada hoy; revisar posible salida del turno nocturno anterior.' : 'Biométrico, chequeos o novedades contradictorias para la misma persona y fecha.'
+      : derivedAbsence ? biometricReview ? 'Sin chequeo, pesa ni entrada biométrica; solo una marca de salida (posible salida del turno nocturno anterior).' : 'Sin chequeo, pesa ni entrada biométrica en el día.'
       : status === 'present' ? biometricEntry ? 'Asistencia confirmada por entrada biométrica del día.' : hasWeighing ? 'Asistencia confirmada por la primera pesa válida del día.' : 'Asistencia confirmada por chequeo manual de actividad.'
       : status === 'pending' ? !productionShift ? 'Turno sin confirmar: pendiente de asistencia; no se cuenta como falta.' : `Turno ${productionShift.shift}: pendiente de asistencia; no se cuenta como falta.`
       : [...actions.values()].map(action => action.label).join(' · ') || STATUS_LABELS[status];
@@ -193,7 +195,8 @@ export function summarizeStaff(people: StaffEmployee[]) {
     unknown: people.filter(person => person.kind === 'unknown').length,
     wildcard: people.filter(person => person.wildcard).length,
     // La tasa sigue los estados del reporte A/X. Sin estado definitivo no se publica una tasa.
-    absenceRate: pending === 0 && conflict === 0 && !people.some(person => person.status === 'present' && !person.biometricEntry) && present + absent > 0 ? absent / (present + absent) * 100 : null,
+    // Inasistencia = faltas / (padrón − justificados: permiso/incapacidad, descanso/vacaciones, sin producción).
+    absenceRate: people.length - count('excused') - count('off') - count('noProduction') > 0 ? absent / (people.length - count('excused') - count('off') - count('noProduction')) * 100 : null,
   };
 }
 export function staffAreaRows(people: StaffEmployee[]) {
