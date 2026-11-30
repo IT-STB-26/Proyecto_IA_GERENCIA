@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Box, Stack, ToggleButton } from '@mui/material';
+import { Alert, Box, Button, LinearProgress, Stack, ToggleButton } from '@mui/material';
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
@@ -23,7 +23,7 @@ const toHoso = (value: number | undefined): number => (value ?? 0) / WSO_A_HOSO_
 export default function CompraMateriaPrimaPage({ userId }: { userId: string }) {
   const [showDetalle, setShowDetalle] = useState(false);
   const [periodReport, setPeriodReport] = useState<'dia' | 'semana' | 'mes' | null>(null);
-  const [hiddenProveedores, setHiddenProveedores] = useHiddenProveedores(userId);
+  const { hidden: hiddenProveedores, setHidden: setHiddenProveedores, isLoading: preferencesLoading, error: preferencesError, retry: retryPreferences } = useHiddenProveedores(userId);
   const excludedProveedores = useMemo(
     () => Array.from(hiddenProveedores).sort().join(','),
     [hiddenProveedores],
@@ -36,6 +36,10 @@ export default function CompraMateriaPrimaPage({ userId }: { userId: string }) {
       ? `Semana ${formatPeriodo(data.semanaInicio)} → ${formatPeriodo(data.semanaFin)}`
       : undefined;
 
+  if (preferencesLoading) return preferencesError
+    ? <Alert severity="error" action={<Button color="inherit" onClick={retryPreferences}>Reintentar</Button>}>{preferencesError}</Alert>
+    : <LinearProgress aria-label="Cargando selección de proveedores" />;
+
   return (
     <Stack
       spacing={1.5}
@@ -46,6 +50,8 @@ export default function CompraMateriaPrimaPage({ userId }: { userId: string }) {
         hint="Los contadores muestran libras HOSO equivalentes (valor ÷ 0.65) del día efectivo, semana y mes, excluyendo los proveedores ocultos en “Proveedores”; el desglose por proveedor responde al rango de fechas."
         hideTurno
       />
+
+      {preferencesError && <Alert severity="error">{preferencesError}</Alert>}
 
       <ResumenCards
         title="Materia Prima HOSO — Día, semana y mes"
