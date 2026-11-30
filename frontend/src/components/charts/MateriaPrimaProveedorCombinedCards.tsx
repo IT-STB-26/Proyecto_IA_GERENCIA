@@ -41,21 +41,24 @@ export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, 
   const visibleCount = providerNames.length - providerNames.filter((provider) => hidden.has(provider)).length;
 
   return <Card sx={{ flexShrink: 0 }}><CardContent sx={{ p: '14px !important' }}>
-    <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} spacing={1} mb={1}>
-      <Box><Typography variant="subtitle2" fontWeight={800}>Materia Prima por Proveedor — WSO y Entero</Typography><Typography variant="caption" color="text.secondary">Rango de fechas seleccionado · Entero equivalente = WSO ÷ 0.65 · fuente: AV_MateriaPrima</Typography></Box>
-      <Stack direction="row" spacing={1} alignItems="center" justifyContent={{ xs: 'flex-end', sm: 'initial' }} flexWrap="wrap" useFlexGap>
-        <ToggleButtonGroup size="small"
-          sx={{ '& .MuiToggleButton-root': { px: 1.25, py: 0.5, fontSize: 11, fontWeight: 700, lineHeight: 1 } }}>
+    <Stack direction={{ xs: 'column', lg: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', lg: 'center' }} spacing={1} mb={1}>
+      <Box sx={{ minWidth: 0 }}><Typography variant="subtitle2" fontWeight={800}>Materia Prima por Proveedor — WSO y Entero</Typography><Typography variant="caption" color="text.secondary">Rango de fechas seleccionado · Entero equivalente = WSO ÷ 0.65 · fuente: AV_MateriaPrima</Typography></Box>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="stretch" sx={{ minWidth: 0, flexShrink: 0 }}>
+        <ToggleButtonGroup size="small" sx={{ width: { xs: '100%', sm: 'auto' }, '& .MuiToggleButton-root': { width: { xs: '100%', sm: 'auto' }, minHeight: 44, px: 1.25, fontSize: 11, fontWeight: 700 } }}>
           <ToggleButton value="proveedores" selected={Boolean(anchorEl)} aria-label="Seleccionar proveedores" onClick={(event) => setAnchorEl(event.currentTarget)}>
             <PeopleAltOutlinedIcon sx={{ fontSize: 14, mr: 0.5 }} />Proveedores ({visibleCount}/{providerNames.length})
           </ToggleButton>
-          {actions}
         </ToggleButtonGroup>
+        {actions && <ToggleButtonGroup size="small" aria-label="Reportes de materia prima"
+          sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))' }, gap: { xs: 0.75, sm: 0 },
+            '& .MuiToggleButtonGroup-grouped': { m: 0, minWidth: 0, minHeight: 44, px: 1, py: 1, fontSize: 11, fontWeight: 700, lineHeight: 1.2, border: '1px solid', borderColor: 'divider', borderRadius: { xs: '6px !important', sm: 0 } } }}>
+          {actions}
+        </ToggleButtonGroup>}
       </Stack>
     </Stack>
     <Popover open={Boolean(anchorEl)} anchorEl={anchorEl} onClose={() => setAnchorEl(null)}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
-      <Box sx={{ p: 1.5, minWidth: 220, maxHeight: 320, overflowY: 'auto' }}>
+      <Box sx={{ p: 1.5, width: 280, maxWidth: 'calc(100vw - 32px)', boxSizing: 'border-box', maxHeight: 'min(420px, 65dvh)', overflowY: 'auto' }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" mb={0.5}>
           <Typography variant="caption" fontWeight={800} color="text.secondary">PROVEEDORES</Typography>
           <Stack direction="row" spacing={1}>
