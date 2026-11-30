@@ -141,10 +141,15 @@ export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, peri
             <TableCell align="right" sx={{ fontWeight: 800 }}>{formatValue(Array.from(valores.values()).reduce((sum, value) => sum + value, 0), 'number')}</TableCell>
           </TableRow>)}
           <TableRow>
-            <TableCell sx={{ ...TOTAL_SX, left: 0, zIndex: 3 }}>Total proveedor</TableCell>
-            {report.proveedores.map((proveedor) => <TableCell key={proveedor} align="right" sx={TOTAL_SX}>{formatValue(report.totalesProveedor.get(proveedor) ?? 0, 'number')}</TableCell>)}
-            <TableCell align="right" sx={TOTAL_SX}>{formatValue(report.totalGeneral, 'number')}</TableCell>
+            <TableCell sx={{ ...TOTAL_SX, bottom: isMonthly ? 34 : 0, left: 0, zIndex: 3 }}>Total proveedor</TableCell>
+            {report.proveedores.map((proveedor) => <TableCell key={proveedor} align="right" sx={{ ...TOTAL_SX, bottom: isMonthly ? 34 : 0 }}>{formatValue(report.totalesProveedor.get(proveedor) ?? 0, 'number')}</TableCell>)}
+            <TableCell align="right" sx={{ ...TOTAL_SX, bottom: isMonthly ? 34 : 0 }}>{formatValue(report.totalGeneral, 'number')}</TableCell>
           </TableRow>
+          {isMonthly && <TableRow sx={{ height: 34 }}>
+            <TableCell title="Participación sobre el total de los meses mostrados y los proveedores seleccionados" sx={{ ...TOTAL_SX, left: 0, zIndex: 3, color: 'primary.main' }}>% recibido</TableCell>
+            {report.proveedores.map((proveedor) => <TableCell key={proveedor} align="right" sx={{ ...TOTAL_SX, color: 'primary.main' }}>{formatValue(report.totalGeneral > 0 ? (report.totalesProveedor.get(proveedor) ?? 0) / report.totalGeneral * 100 : 0, 'percent')}</TableCell>)}
+            <TableCell align="right" sx={{ ...TOTAL_SX, color: 'primary.main' }}>{formatValue(report.totalGeneral > 0 ? 100 : 0, 'percent')}</TableCell>
+          </TableRow>}
         </TableBody>
       </Table>
     </TableContainer>}
