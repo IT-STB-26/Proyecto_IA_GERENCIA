@@ -36,7 +36,7 @@ Las tarjetas por tipo de personal salen de STB, no del puesto de Payroll ni del 
   Decoración Anillos y Reempaque. Incluye Pelado, Clasificado, Descabezado, IQF, Empaque/Bodega,
   Langosta, Calidad, Mantenimiento, Recepción, etc.
 - **Obra**: personas con pesa del día o chequeadas solo en Decoración Anillos / Reempaque.
-- **Supervisores**: por puesto de Payroll.
+- **Supervisores**: personas con chequeo del día en la actividad **Apoyo a Supervisores**; también se conserva la clasificación por puesto de supervisor de Payroll.
 - Sin chequeo ni pesa, el puesto de Payroll se usa solo para ubicar a la persona en el total;
   la antigua categoría Máquinas (Clasificado + IQF) quedó dentro de Auxiliares.
 

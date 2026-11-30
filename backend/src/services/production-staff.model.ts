@@ -52,7 +52,8 @@ const OBRA_CHECK = (process: string, line: string) => /DECORACION ANILLOS/.test(
  * Tipo de personal según STB: chequeado en cualquier otro proceso = auxiliar; pesa o chequeo de obra = obra.
  * Sin evidencia en STB se usa el puesto de Payroll solo como referencia (Máquinas se integra a Auxiliares).
  */
-export function stbStaffKind(job: string, checks: { process?: string; line?: string }[], weighed: boolean): StaffKind {
+export function stbStaffKind(job: string, checks: { process?: string; line?: string; activity?: string }[], weighed: boolean): StaffKind {
+  if (checks.some(check => normalize(check.activity ?? '').replace(/\s+/g, ' ') === 'APOYO A SUPERVISORES')) return 'supervisor';
   const byJob = staffKind(job);
   if (byJob === 'supervisor') return 'supervisor';
   if (checks.some(check => !OBRA_CHECK(check.process ?? '', check.line ?? ''))) return 'auxiliary';

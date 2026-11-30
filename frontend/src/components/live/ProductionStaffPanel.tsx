@@ -20,12 +20,17 @@ const weekdayLabels = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Vi
 const NO_ACTIVITY = 'Sin actividad registrada';
 /** Debe coincidir con ACTIVITY_PROCESS_SUFFIX del backend: grupos de personas sin actividad del catálogo. */
 const ACTIVITY_PROCESS_SUFFIX = ' · sin actividad específica';
-const AUX_PREFIX = 'AUX::';
 const NO_LINE = 'Sin línea registrada';
 /** Clave de agrupación por actividad: línea de producción + actividad del último chequeo (o proceso de la pesa). */
 const activityKey = (person: StaffEmployee) => JSON.stringify([person.activityAssignment?.line?.replace(/\s+/g, ' ').trim() || NO_LINE, person.activity || NO_ACTIVITY]);
 const activityParts = (key: string) => { try { const [line, activity] = JSON.parse(key) as [string, string]; return { line, activity }; } catch { return { line: NO_LINE, activity: key }; } };
 const activityRank = (group: string) => group === NO_ACTIVITY ? 2 : group.endsWith(ACTIVITY_PROCESS_SUFFIX) ? 1 : 0;
+const staffAreaGroup = (person: StaffEmployee) => {
+  const area = person.area.split(' · ')[0].trim();
+  if (['Pelado', 'Descabezado', 'Clasificado', 'Recepción', 'IQF', 'Aros / decoración de anillos'].includes(area)) return area;
+  const process = person.activityAssignment?.process?.replace(/\s+/g, ' ').trim();
+  return process && person.activityAssignment?.source !== 'conflict' ? process : area;
+};
 type GroupBy = 'area' | 'activity' | 'department';
 /** Lista oficial de departamentos de planta; debe coincidir con PLANT_DEPARTMENTS del backend (production-staff-department.ts). */
 const PLANT_DEPARTMENT_SECTIONS = [
@@ -158,26 +163,25 @@ export default function ProductionStaffPanel({ userId }: { userId: string }) {
   const absenceAvailable = query.data?.absenceDataAvailable ?? query.data?.source !== 'STB_data';
   const counted = countPeople(people);
   const counts = { ...counted, absenceRate: absenceAvailable ? counted.absenceRate : null };
-  const mainAreas = [...[1, 2, 3, 4].map(number => `Pelado · Sala ${number}`), 'Descabezado', 'Clasificado'];
-  // Por área, los auxiliares no se reparten en las salas: van contabilizados en su propio bloque al final.
+  const mainAreas = ['Pelado', 'Descabezado', 'Clasificado'];
+  // Por área se reúnen las salas y los auxiliares de cada proceso.
   // Por actividad, la clave combina línea de producción y actividad (ver activityKey).
   const groupOf = (person: StaffEmployee) => groupBy === 'area'
-    ? person.kind === 'auxiliary' ? `${AUX_PREFIX}${person.area}` : person.area
+    ? staffAreaGroup(person)
     : groupBy === 'department'
       ? person.plantDepartment ?? NO_DEPARTMENT
       : activityKey(person);
   const presentIn = (group: string) => people.filter(person => groupOf(person) === group && person.biometricEntry).length;
   const areaKeys = [...new Set(people.map(groupOf))];
   const groups = groupBy === 'area'
-    ? [...mainAreas, ...areaKeys.filter(value => !mainAreas.includes(value) && !value.startsWith(AUX_PREFIX)).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })),
-      ...areaKeys.filter(value => value.startsWith(AUX_PREFIX)).sort((a, b) => presentIn(b) - presentIn(a) || a.localeCompare(b, 'es', { numeric: true }))]
+    ? [...mainAreas, ...areaKeys.filter(value => !mainAreas.includes(value)).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }))]
     : groupBy === 'department'
       // La lista completa aunque tenga cero personas; lo que quede fuera de ella va al final.
       ? [...PLANT_DEPARTMENT_SECTIONS.flatMap(section => section.items), ...[...new Set(people.map(groupOf))].filter(value => !PLANT_DEPARTMENT_SECTIONS.some(section => section.items.includes(value))).sort((a, b) => Number(a === NO_DEPARTMENT) - Number(b === NO_DEPARTMENT) || a.localeCompare(b, 'es'))]
     // Por actividad: primero las del catálogo, luego los procesos sin actividad específica y al final quienes no registran nada;
     // dentro de cada bloque, de mayor a menor asistencia.
     : [...new Set(people.map(groupOf))].sort((a, b) => activityRank(activityParts(a).activity) - activityRank(activityParts(b).activity) || activityParts(a).line.localeCompare(activityParts(b).line, 'es', { numeric: true }) || presentIn(b) - presentIn(a) || a.localeCompare(b, 'es', { numeric: true }));
-  const groupLabel = (group: string) => groupBy === 'area' ? group.replace(AUX_PREFIX, 'Auxiliares · ') : groupBy === 'activity' ? (({ line, activity }) => `${line} · ${activity}`)(activityParts(group)) : group;
+  const groupLabel = (group: string) => groupBy === 'activity' ? (({ line, activity }) => `${line} · ${activity}`)(activityParts(group)) : group;
   const emptyGroup = groupBy === 'area' ? 'Sin sala/área asignada' : groupBy === 'department' ? NO_DEPARTMENT : NO_ACTIVITY;
   const activeFilters = [division, shift, job, kind].filter(Boolean).length;
   const cell = (rows: StaffEmployee[], area: string, status?: StaffStatus, category?: StaffKind) => {
@@ -277,16 +281,14 @@ export default function ProductionStaffPanel({ userId }: { userId: string }) {
         </Paper>;
       })()}
       <Paper variant="outlined" sx={{ borderRadius: 2.5, borderColor: '#e2e8f0', overflow: 'hidden' }}>
-        <TableContainer sx={{ maxHeight: '75vh' }}><Table size="small" stickyHeader aria-label={groupBy === 'area' ? 'Asistencia por sala y área' : groupBy === 'department' ? 'Asistencia por departamento' : 'Asistencia por actividad'} sx={{ ...tableSx, tableLayout: 'fixed', width: groupBy === 'area' ? 885 : groupBy === 'department' ? 1155 : 1085, minWidth: '100%' }}>
+        <TableContainer sx={{ maxHeight: '75vh' }}><Table size="small" stickyHeader aria-label={groupBy === 'area' ? 'Asistencia por área' : groupBy === 'department' ? 'Asistencia por departamento' : 'Asistencia por actividad'} sx={{ ...tableSx, tableLayout: 'fixed', width: groupBy === 'area' ? 885 : groupBy === 'department' ? 1155 : 1085, minWidth: '100%' }}>
           <colgroup>{[...(groupBy === 'area' ? [170] : groupBy === 'department' ? [210] : [190, 190]), 75, 75, 90, 90, ...(groupBy === 'department' ? [90, 90] : []), 75, 90, 90, 90].map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
-          <TableHead><TableRow>{groupBy === 'activity' ? <><TableCell>Línea de producción</TableCell><TableCell>Actividad</TableCell></> : <TableCell>{groupBy === 'area' ? 'Sala / área' : 'Departamento'}</TableCell>}<TableCell align="right" sx={{ color: 'success.main' }}>A · Asistieron</TableCell><TableCell align="right" sx={{ color: 'error.main' }}>X · Faltaron</TableCell><TableCell align="right">Obra presentes</TableCell><TableCell align="right">Auxiliares presentes</TableCell>{groupBy === 'department' && <><TableCell align="right">Auxiliares Requeridos</TableCell><TableCell align="right">Diferencia</TableCell></>}<TableCell align="right">Personal total</TableCell><TableCell align="right">Supervisores presentes</TableCell><TableCell align="right">Sin registro</TableCell><TableCell align="right">Revisar</TableCell></TableRow></TableHead>
-          <TableBody>{groups.map((group, index) => {
+          <TableHead><TableRow>{groupBy === 'activity' ? <><TableCell>Línea de producción</TableCell><TableCell>Actividad</TableCell></> : <TableCell>{groupBy === 'area' ? 'Área' : 'Departamento'}</TableCell>}<TableCell align="right" sx={{ color: 'success.main' }}>A · Asistieron</TableCell><TableCell align="right" sx={{ color: 'error.main' }}>X · Faltaron</TableCell><TableCell align="right">Obra presentes</TableCell><TableCell align="right">Auxiliares presentes</TableCell>{groupBy === 'department' && <><TableCell align="right">Auxiliares Requeridos</TableCell><TableCell align="right">Diferencia</TableCell></>}<TableCell align="right">Personal total</TableCell><TableCell align="right">Supervisores presentes</TableCell><TableCell align="right">Sin registro</TableCell><TableCell align="right">Revisar</TableCell></TableRow></TableHead>
+          <TableBody>{groups.map(group => {
             const rows = people.filter(person => groupOf(person) === group);
-            const auxSectionStart = groupBy === 'area' && group.startsWith(AUX_PREFIX) && !groups[index - 1]?.startsWith(AUX_PREFIX);
             const deptSection = groupBy === 'department' ? PLANT_DEPARTMENT_SECTIONS.find(item => item.items[0] === group) : undefined;
-            const section = auxSectionStart ? { title: 'Auxiliares (contabilizados aparte, no por sala)', rows: people.filter(person => person.kind === 'auxiliary') }
-              : deptSection ? { title: `${deptSection.code}. ${deptSection.label}`, rows: people.filter(person => deptSection.items.includes(groupOf(person))) } : undefined;
-            const indented = (groupBy === 'department' && PLANT_DEPARTMENT_SECTIONS.some(item => item.items.includes(group))) || (groupBy === 'area' && group.startsWith(AUX_PREFIX));
+            const section = deptSection ? { title: `${deptSection.code}. ${deptSection.label}`, rows: people.filter(person => deptSection.items.includes(groupOf(person))) } : undefined;
+            const indented = (groupBy === 'department' && PLANT_DEPARTMENT_SECTIONS.some(item => item.items.includes(group)));
             const name = (label: string, bold: boolean) => <Button size="small" onClick={() => setStaffGroupSelection({ label: groupLabel(group), rows })} sx={{ p: 0, minWidth: 0, justifyContent: 'flex-start', textAlign: 'left', textTransform: 'none', fontSize: 'inherit', fontWeight: bold ? 800 : 600, lineHeight: 1.35 }}>{label}</Button>;
             const { line, activity } = groupBy === 'activity' ? activityParts(group) : { line: '', activity: '' };
             return <Fragment key={group}>
@@ -294,7 +296,7 @@ export default function ProductionStaffPanel({ userId }: { userId: string }) {
               <TableRow>
                 {groupBy === 'activity'
                   ? <><TableCell>{name(line, true)}</TableCell><TableCell>{name(activity, false)}</TableCell></>
-                  : <TableCell sx={indented ? { pl: { xs: 2, sm: 3 } } : undefined}>{name(group.replace(AUX_PREFIX, ''), !indented)}{rows.some(person => person.wildcard) && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: 10 }}>{rows.filter(person => person.wildcard).length} comodines incluidos</Typography>}</TableCell>}
+                  : <TableCell sx={indented ? { pl: { xs: 2, sm: 3 } } : undefined}>{name(group, !indented)}{rows.some(person => person.wildcard) && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: 10 }}>{rows.filter(person => person.wildcard).length} comodines incluidos</Typography>}</TableCell>}
                 {bodyCells(rows, group)}
               </TableRow>
             </Fragment>;

@@ -10,6 +10,16 @@ const day='2026-11-20';
 const row=(id,extra={})=>({id,day,code:String(id),name:`Persona ${id}`,department:'PRODUCCION',division:'PRODUCCION',job:'DESTAJO',shift:'',source:'payroll',actionCode:'',action:'',collector:0,noProduction:false,entry:'',exit:'',hours:'',...extra});
 const person=(...rows)=>buildStaffEmployees(rows,day)[0];
 
+test('Apoyo a Supervisores cuenta como supervisor por actividad aunque el puesto sea auxiliar',()=>{
+ const records=[row(1,{job:'APOYO A SUPERVISOR'}),row(1,{source:'activity',entry:'06:00:00',process:'Pelado',activity:' Apoyo a   Supervisores '}),
+  row(2,{job:'AUXILIAR'}),row(2,{source:'activity',entry:'06:00:00',activity:'Apoyo pelado'})];
+ const people=buildStaffEmployees(records,day);
+ assert.equal(people[0].kind,'supervisor');assert.equal(people[1].kind,'auxiliary');
+ assert.equal(summarizeStaff(people).supervisor,1);
+ assert.equal(buildStaffHistory(records,day,day)[0].presentSupervisor,1);
+ assert.equal(person(row(3),row(3,{source:'activity',activity:'Apoyo a Supervisores',entry:''})).kind,'production');
+});
+
 test('pagos no prueban presencia y las fuentes externas no agregan personas fuera del padrón',()=>{
  for(const source of ['payment','clock','attendance','report','calendar']){
   const external=row(1,{source,reportMark:'A',entry:'06:00:00',punchCount:1});
