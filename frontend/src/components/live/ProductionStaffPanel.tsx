@@ -1,3 +1,5 @@
+import { refreshActiveQueries } from '../../utils/refreshQueries';
+import { useFilters } from '../../context/FiltersContext';
 import { Fragment, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -90,6 +92,7 @@ function message(error: unknown) {
 }
 
 export default function ProductionStaffPanel({ userId }: { userId: string }) {
+  const { showCharts } = useFilters();
   const today = todayInHonduras();
   const [date, setDate] = useState(today);
   const [tab, setTab] = useState<'day' | 'trend' | 'history'>('day');
@@ -142,11 +145,12 @@ export default function ProductionStaffPanel({ userId }: { userId: string }) {
   const active = tab === 'day' ? query : history;
   const trendFetching = client.isFetching({ queryKey: [STAFF_TREND_QUERY_KEY] }) > 0;
   const refresh = async () => {
-    if (tab === 'trend') { void client.invalidateQueries({ queryKey: [STAFF_TREND_QUERY_KEY] }); return; }
     if (!validDate || refreshing || active.isFetching) return;
     setRefreshing(true); setRefreshError(null);
     try {
-      if (tab === 'day') {
+      if (tab === 'trend') {
+        await refreshActiveQueries(client, [STAFF_TREND_QUERY_KEY]);
+      } else if (tab === 'day') {
         const { data } = await apiClient.get<StaffResponse>('/dashboard/personal-produccion', { params: { fecha: date, refresh: true } });
         client.setQueryData(queryKey, data);
       } else {
@@ -275,7 +279,7 @@ export default function ProductionStaffPanel({ userId }: { userId: string }) {
                 <Typography fontWeight={800} color={item.color} sx={{ fontSize: 22, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>{counts.total ? formatValue(item.present) : '—'}</Typography>
                 <Typography variant="caption" color="text.secondary">asistieron de {formatValue(item.total)} · Faltaron: {absenceAvailable ? formatValue(item.absent) : '—'} · {presentTotal ? `${formatValue(item.present / presentTotal * 100, 'decimal')}%` : '—'}</Typography>
               </Stack>
-              <Box sx={{ height: 4, borderRadius: 2, bgcolor: `${item.color}1f`, overflow: 'hidden', mt: 0.5 }}><Box sx={{ height: '100%', width: presentTotal ? `${item.present / presentTotal * 100}%` : 0, bgcolor: item.color }} /></Box>
+              <Box sx={{ display: showCharts ? 'block' : 'none', height: 4, borderRadius: 2, bgcolor: `${item.color}1f`, overflow: 'hidden', mt: 0.5 }}><Box sx={{ height: '100%', width: presentTotal ? `${item.present / presentTotal * 100}%` : 0, bgcolor: item.color }} /></Box>
             </ButtonBase>)}
           </Box>
         </Paper>;
@@ -394,6 +398,7 @@ export default function ProductionStaffPanel({ userId }: { userId: string }) {
 } 
 
 function StaffHistory({ data, includedWeekdays, onDay }: { data: StaffHistoryResponse; includedWeekdays: number[]; onDay: (day: string) => void }) {
+  const { showCharts } = useFilters();
   const absenceAvailable = data.days.some(day => day.absenceDataAvailable ?? data.source !== 'STB_data');
   const selectedDays = data.days.filter(day => includedWeekdays.includes(new Date(`${day.day}T12:00:00Z`).getUTCDay()));
   const closed = selectedDays.filter(day => day.day < data.today && day.total > 0);
@@ -422,7 +427,7 @@ function StaffHistory({ data, includedWeekdays, onDay }: { data: StaffHistoryRes
       <Paper variant="outlined" sx={{ p: 1, borderRadius: 1.5 }}><Typography variant="caption" fontWeight={700}>Día con mayor promedio de faltas</Typography><Typography fontSize={17} fontWeight={800}>{topWeekday?.label ?? (absenceAvailable && closed.length ? 'Sin faltas registradas' : 'Sin datos')}</Typography><Typography variant="caption" color="text.secondary">{topWeekday ? `${topWeekday.average!.toLocaleString('es-HN', { maximumFractionDigits: 1 })} por fecha · ${topWeekday.count} fechas` : 'En los días cerrados consultados'}</Typography></Paper>
     </Box>
     <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}><Typography fontWeight={800}>¿Qué días se registran más faltas?</Typography><Typography variant="caption" color="text.secondary">Promedio por día de semana · {formatPeriodo(data.from)} a {formatPeriodo(data.to)} · todas las divisiones</Typography>
-      <Stack spacing={1} sx={{ mt: 1.5 }}>{rankedWeekdays.map(day => <Box key={day.label} sx={{ display: 'grid', gridTemplateColumns: '70px 1fr 46px 54px', gap: 1, alignItems: 'center' }}><Typography variant="caption">{day.label}</Typography><Box sx={{ bgcolor: '#fde8e8', height: 12, borderRadius: 1, overflow: 'hidden' }}><Box sx={{ height: '100%', bgcolor: 'error.main', width: `${(day.average ?? 0) / max * 100}%`, borderRadius: 1 }} /></Box><Typography variant="caption" fontWeight={800} textAlign="right">{day.average === null ? '—' : day.average.toLocaleString('es-HN', { maximumFractionDigits: 1 })}</Typography><Typography variant="caption" color="error.main" fontWeight={800} textAlign="right">{day.absenceRate === null ? '—' : `${day.absenceRate.toLocaleString('es-HN', { maximumFractionDigits: 1 })}%`}</Typography></Box>)}</Stack>
+      <Stack spacing={1} sx={{ mt: 1.5 }}>{rankedWeekdays.map(day => <Box key={day.label} sx={{ display: 'grid', gridTemplateColumns: showCharts ? '70px 1fr 46px 54px' : '1fr 46px 54px', gap: 1, alignItems: 'center' }}><Typography variant="caption">{day.label}</Typography><Box sx={{ display: showCharts ? 'block' : 'none', bgcolor: '#fde8e8', height: 12, borderRadius: 1, overflow: 'hidden' }}><Box sx={{ height: '100%', bgcolor: 'error.main', width: `${(day.average ?? 0) / max * 100}%`, borderRadius: 1 }} /></Box><Typography variant="caption" fontWeight={800} textAlign="right">{day.average === null ? '—' : day.average.toLocaleString('es-HN', { maximumFractionDigits: 1 })}</Typography><Typography variant="caption" color="error.main" fontWeight={800} textAlign="right">{day.absenceRate === null ? '—' : `${day.absenceRate.toLocaleString('es-HN', { maximumFractionDigits: 1 })}%`}</Typography></Box>)}</Stack>
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Se muestran el promedio de faltas por fecha y el porcentaje de inasistencia: X / (A + X) de cada día de la semana.</Typography>
     </Paper>
     </>}

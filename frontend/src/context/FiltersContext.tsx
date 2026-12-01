@@ -6,6 +6,8 @@ import { apiClient } from '../api/client';
 
 interface FiltersContextValue {
   filters: DashboardFilters;
+  showCharts: boolean;
+  setShowCharts: (show: boolean) => void;
   showChartValues: boolean;
   setShowChartValues: (show: boolean) => void;
   setFilters: (filters: DashboardFilters) => void;
@@ -22,6 +24,12 @@ const buildDefaultFilters = (): DashboardFilters => ({
 const FiltersContext = createContext<FiltersContextValue | null>(null);
 const SHOW_CHART_VALUES_STORAGE_KEY = 'dashboard.showChartValues';
 
+function readStoredShowCharts(userId: string): boolean {
+  try {
+    return window.localStorage.getItem(`dashboard.showCharts:${userId}`) !== 'false';
+  } catch { return true; }
+}
+
 function readStoredShowChartValues(userId: string): boolean {
   try {
     const stored = window.localStorage.getItem(`${SHOW_CHART_VALUES_STORAGE_KEY}:${userId}`)
@@ -36,6 +44,16 @@ export function FiltersProvider({ children, view, userId }: { children: ReactNod
   const [filtersByView, setFiltersByView] = useState<Partial<Record<DashboardView, DashboardFilters>>>({});
   const filters = view ? filtersByView[view] ?? buildDefaultFilters() : buildDefaultFilters();
   const [showChartValues, setShowChartValuesState] = useState(() => readStoredShowChartValues(userId));
+  const [showCharts, setShowChartsState] = useState(() => readStoredShowCharts(userId));
+  useEffect(() => { setShowChartsState(readStoredShowCharts(userId)); }, [userId]);
+  const setShowCharts = (show: boolean) => {
+    setShowChartsState(show);
+    try {
+      window.localStorage.setItem(`dashboard.showCharts:${userId}`, String(show));
+    } catch {
+      // La preferencia sigue funcionando durante la sesión.
+    }
+  };
   const [chartPreferenceReady, setChartPreferenceReady] = useState(false);
 
   useEffect(() => {
@@ -94,13 +112,15 @@ export function FiltersProvider({ children, view, userId }: { children: ReactNod
   const value = useMemo<FiltersContextValue>(
     () => ({
       filters,
+      showCharts,
+      setShowCharts,
       showChartValues,
       setShowChartValues,
       setFilters,
       updateFilter,
       resetFilters,
     }),
-    [filters, showChartValues],
+    [filters, showChartValues, showCharts, userId],
   );
 
   return <FiltersContext.Provider value={value}>{children}</FiltersContext.Provider>;

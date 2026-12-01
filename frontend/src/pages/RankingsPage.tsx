@@ -1,3 +1,4 @@
+import { useFilters } from '../context/FiltersContext';
 import { Alert, Avatar, Box, Button, Chip, LinearProgress, Paper, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from '@mui/material';
 import WorkspacePremiumOutlinedIcon from '@mui/icons-material/WorkspacePremiumOutlined';
 import SetMealOutlinedIcon from '@mui/icons-material/SetMealOutlined';
@@ -14,6 +15,7 @@ const medals = [
 ];
 const number = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 2 });
 export default function RankingsPage({ userId }: { userId: string }) {
+  const { showCharts } = useFilters();
   const mode = 20;
   const compact = true;
   const key = (process: string) => ['rankings', userId, process, 'today-v2'];
@@ -45,7 +47,7 @@ export default function RankingsPage({ userId }: { userId: string }) {
                 </Tooltip> : <Avatar sx={{ width: 29, height: 29, fontSize: 13, fontWeight: 800, bgcolor: '#f1f5f9', color: '#64748b' }}>{employee.position}</Avatar>}
               </TableCell>
               <TableCell sx={{ py: 1.5, px: compact ? 0.75 : 2, height: 62 }}><Tooltip title={employee.name}><Typography variant="body2" noWrap={compact} sx={{ fontSize: compact ? 12 : undefined }} fontWeight={employee.position <= 3 ? 800 : 600}>{employee.name}</Typography></Tooltip></TableCell>
-              <TableCell align="right" sx={{ pr: compact ? 1 : 2.5, pl: compact ? 0.5 : 2, minWidth: compact ? undefined : 115 }}><Typography fontWeight={800} variant="body2" sx={{ fontSize: compact ? 12 : undefined, fontVariantNumeric: 'tabular-nums', color: process.color }}>{number(employee.pounds)}</Typography><Box sx={{ height: 3, bgcolor: `${process.color}15`, borderRadius: 2, mt: 0.5 }}><Box sx={{ width: `${max ? employee.pounds / max * 100 : 0}%`, height: '100%', bgcolor: process.color, borderRadius: 2 }} /></Box></TableCell>
+              <TableCell align="right" sx={{ pr: compact ? 1 : 2.5, pl: compact ? 0.5 : 2, minWidth: compact ? undefined : 115 }}><Typography fontWeight={800} variant="body2" sx={{ fontSize: compact ? 12 : undefined, fontVariantNumeric: 'tabular-nums', color: process.color }}>{number(employee.pounds)}</Typography><Box sx={{ display: showCharts ? 'block' : 'none', height: 3, bgcolor: `${process.color}15`, borderRadius: 2, mt: 0.5 }}><Box sx={{ width: `${max ? employee.pounds / max * 100 : 0}%`, height: '100%', bgcolor: process.color, borderRadius: 2 }} /></Box></TableCell>
             </TableRow>)}</TableBody>
           </Table></TableContainer>)}
           </Box>

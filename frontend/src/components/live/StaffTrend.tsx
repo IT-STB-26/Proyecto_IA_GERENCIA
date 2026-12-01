@@ -1,3 +1,4 @@
+import { manualRefreshMeta } from '../../utils/refreshQueries';
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
@@ -103,6 +104,7 @@ export default function StaffTrend({ userId, includedWeekdays, onDay }: { userId
   const range = useQuery({
     queryKey: [STAFF_TREND_QUERY_KEY, userId, from, to],
     queryFn: async ({ signal }) => (await apiClient.get<StaffHistoryResponse>('/dashboard/personal-produccion/rango', { params: { desde: from, hasta: to }, signal })).data,
+    meta: manualRefreshMeta(async () => (await apiClient.get<StaffHistoryResponse>('/dashboard/personal-produccion/rango', { params: { desde: from, hasta: to, refresh: true } })).data),
     staleTime: 60_000, placeholderData: keepPreviousData,
   });
   const days = range.data?.days ?? [];

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'crypto';
 import { env } from '../config/env';
 import { getRedisClient } from '../config/redis';
@@ -11,6 +12,9 @@ interface CacheEntry<T> {
 interface StoredValue<T> {
   value: T;
 }
+
+// Propagar el refresco a cachés internas de la misma consulta, sin afectar otras peticiones.
+const refreshContext = new AsyncLocalStorage<boolean>();
 
 const cache = new Map<string, CacheEntry<unknown>>();
 const MAX_LOCAL_ENTRIES = 500;
@@ -254,6 +258,7 @@ export async function withTtlCache<T>(
   loader: () => Promise<T>,
   forceRefresh = false,
 ): Promise<T> {
+  forceRefresh = forceRefresh || refreshContext.getStore() === true;
   if (!env.CACHE_ENABLED) return loader();
 
   const now = Date.now();
@@ -283,7 +288,7 @@ export async function withTtlCache<T>(
     cacheMetrics.misses += 1;
     const startedAt = Date.now();
     const value = forceRefresh
-      ? await loader().then(async (loaded) => {
+      ? await refreshContext.run(true, loader).then(async (loaded) => {
         await writeRedis(key, loaded, ttlMs);
         return loaded;
       })

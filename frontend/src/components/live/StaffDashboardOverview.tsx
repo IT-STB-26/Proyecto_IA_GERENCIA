@@ -1,3 +1,4 @@
+import { useFilters } from '../../context/FiltersContext';
 import { Box, Button, ButtonBase, Chip, Paper, Stack, Typography } from '@mui/material';
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import HowToRegOutlinedIcon from '@mui/icons-material/HowToRegOutlined';
@@ -19,6 +20,7 @@ export default function StaffDashboardOverview({ counts, people, groupOf, groupL
   locationAvailable: boolean; absenceAvailable: boolean; dateLabel: string; currentDay: boolean;
   onEvidence: (key: string) => void; onGroup: (label: string, rows: StaffEmployee[]) => void;
 }) {
+  const { showCharts } = useFilters();
   const chartGroups = staffDashboardGroups(people, groupOf);
   const shownGroups = chartGroups.slice(0, 6);
   const maxGroup = Math.max(1, ...shownGroups.map(group => group.total));
@@ -57,7 +59,7 @@ export default function StaffDashboardOverview({ counts, people, groupOf, groupL
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 0.9fr) minmax(0, 1.25fr)', lg: 'minmax(0, 0.85fr) minmax(0, 1.35fr)' }, gap: 1.5 }}>
       <Paper variant="outlined" sx={{ ...panelSx, p: 2 }}>
         <Typography fontWeight={800} fontSize={14}>Confirmación de marcaciones</Typography><Typography variant="caption" color="text.secondary">Entradas confirmadas sobre personas con marca</Typography>
-        <Box sx={{ position: 'relative', width: 166, height: 166, mx: 'auto', my: 1.5 }}>
+        <Box sx={{ display: showCharts ? 'block' : 'none', position: 'relative', width: 166, height: 166, mx: 'auto', my: 1.5 }}>
           <svg viewBox="0 0 150 150" width="100%" height="100%" role="img" aria-label={`${counts.biometricEntry} con entrada y ${counts.biometricReview} con marca sin entrada de ${counts.biometricMarked} personas con marca`}>
             <circle cx="75" cy="75" r="59" fill="none" stroke={counts.biometricMarked ? '#fbbf24' : '#e2e8f0'} strokeWidth="13" />
             <circle cx="75" cy="75" r="59" fill="none" stroke="#0d9488" strokeWidth="13" strokeDasharray={`${ratio * circumference} ${circumference}`} transform="rotate(-90 75 75)" />
@@ -70,7 +72,7 @@ export default function StaffDashboardOverview({ counts, people, groupOf, groupL
         <Stack direction="row" justifyContent="space-between" alignItems="center"><Box><Typography fontWeight={800} fontSize={14}>Asistieron por {groupLabel}</Typography><Typography variant="caption" color="text.secondary">Hasta 6 grupos con más entradas confirmadas</Typography></Box><Chip size="small" label={`${chartGroups.length} grupos`} sx={{ fontSize: 10, bgcolor: '#f1f5f9' }} /></Stack>
         {!locationAvailable ? <Typography variant="body2" color="text.secondary" sx={{ py: 4 }}>Distribución no disponible. Actualiza para consultar las ubicaciones.</Typography> : !shownGroups.length ? <Typography variant="body2" color="text.secondary" sx={{ py: 4 }}>Sin personas para los filtros seleccionados.</Typography> : <Stack spacing={1.2} sx={{ mt: 2 }}>{shownGroups.map(group => <ButtonBase key={group.label} onClick={() => onGroup(group.label, group.rows)} sx={{ display: 'block', textAlign: 'left', borderRadius: 1, '&:hover': { bgcolor: '#f8fafc' }, p: 0.25 }}>
           <Stack direction="row" justifyContent="space-between" gap={1}><Typography fontSize={11.5} sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={group.label}>{group.label}</Typography><Typography fontSize={11.5} fontWeight={800} sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{number(group.present)} <Box component="span" sx={{ color: '#94a3b8', fontWeight: 500 }}>/ {number(group.total)}</Box></Typography></Stack>
-          <Box sx={{ height: 7, mt: 0.6, borderRadius: 2, width: `${group.total / maxGroup * 100}%`, bgcolor: '#e2e8f0', minWidth: 2 }}><Box sx={{ height: '100%', width: `${group.total ? group.present / group.total * 100 : 0}%`, borderRadius: 2, bgcolor: '#0d9488' }} /></Box>
+          <Box sx={{ display: showCharts ? 'block' : 'none', height: 7, mt: 0.6, borderRadius: 2, width: `${group.total / maxGroup * 100}%`, bgcolor: '#e2e8f0', minWidth: 2 }}><Box sx={{ height: '100%', width: `${group.total ? group.present / group.total * 100 : 0}%`, borderRadius: 2, bgcolor: '#0d9488' }} /></Box>
         </ButtonBase>)}</Stack>}
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>Verde: asistieron · Gris: padrón del grupo. Pulsa para ver personas.</Typography>
       </Paper>

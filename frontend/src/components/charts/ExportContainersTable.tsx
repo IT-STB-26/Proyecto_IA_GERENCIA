@@ -1,3 +1,4 @@
+import { manualRefreshMeta } from '../../utils/refreshQueries';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -77,6 +78,7 @@ export default function ExportContainersTable({
       });
       return data;
     },
+    meta: manualRefreshMeta(async () => (await apiClient.get<DataRow[]>('/dashboard/exportaciones-contenedor-detalle', { params: { fecha: selected?.fecha, contenedor: selected?.contenedor, referencia: selected?.referencia ?? '', refresh: true } })).data),
     enabled: Boolean(selected),
     staleTime: 15 * 60 * 1000,
   });

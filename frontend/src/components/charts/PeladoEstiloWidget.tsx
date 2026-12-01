@@ -1,3 +1,4 @@
+import { manualRefreshMeta } from '../../utils/refreshQueries';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
@@ -73,6 +74,7 @@ export default function PeladoEstiloWidget({ minHours = null }: { minHours?: num
       params: filters,
       signal,
     })).data,
+    meta: manualRefreshMeta(async () => (await apiClient.get<DataRow[]>('/dashboard/pelado-por-talla-dia', { params: { ...filters, refresh: true } })).data),
     enabled: vista === 'dia',
     staleTime: 60_000,
     refetchInterval: 60_000,

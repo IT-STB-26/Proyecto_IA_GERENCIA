@@ -1,3 +1,4 @@
+import { useFilters } from '../../context/FiltersContext';
 import { useMemo, useState } from 'react';
 import {
   Alert,
@@ -42,7 +43,9 @@ export default function MateriaPrimaProveedorWidget({ hidden, height }: { hidden
   const rows = (data ?? []) as CompraMpMateriaPrimaRow[];
 
   const [dimension, setDimension] = useState<Dimension>('proveedor');
-  const [view, setView] = useState<ViewMode>('chart');
+  const { showCharts } = useFilters();
+  const [preferredView, setView] = useState<ViewMode>('chart');
+  const view = showCharts ? preferredView : 'table';
 
   /** Filas visibles, re-agregadas a { periodo, serie, libras } — una fila
    *  por (mes, serie) para que PivotTable / DynamicChart puedan pivotear. */
@@ -125,7 +128,7 @@ export default function MateriaPrimaProveedorWidget({ hidden, height }: { hidden
               <ToggleButton value="table" aria-label="Vista de tabla">
                 <Tooltip title="Tabla"><TableChartOutlinedIcon sx={{ fontSize: 14 }} /></Tooltip>
               </ToggleButton>
-              <ToggleButton value="chart" aria-label="Vista de gráfica">
+              <ToggleButton disabled={!showCharts} value="chart" aria-label="Vista de gráfica">
                 <Tooltip title="Gráfica comparativa"><InsertChartOutlinedIcon sx={{ fontSize: 14 }} /></Tooltip>
               </ToggleButton>
             </ToggleButtonGroup>

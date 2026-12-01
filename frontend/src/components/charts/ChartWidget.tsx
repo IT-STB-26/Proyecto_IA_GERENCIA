@@ -1,3 +1,4 @@
+import { useFilters } from '../../context/FiltersContext';
 import { ReactNode, useState } from 'react';
 import {
   Alert,
@@ -55,7 +56,9 @@ type ViewMode = 'table' | 'chart' | 'trend';
  */
 export default function ChartWidget({ config, actions, rowOrder, onRowReorder, columnOrder, onColumnReorder, emptyText = 'Sin datos para los filtros seleccionados.', transform, workedHours, queryParams, autoHeight = false }: ChartWidgetProps) {
   const { data, isLoading, isError, error } = useWidgetData(config.endpoint, queryParams);
-  const [view, setView] = useState<ViewMode>('chart');
+  const { showCharts } = useFilters();
+  const [preferredView, setView] = useState<ViewMode>('chart');
+  const view = showCharts ? preferredView : 'table';
   const [report, setReport] = useState<'rate' | 'hours'>('rate');
   const showHours = Boolean(workedHours) && report === 'hours';
   const hoursTitle = `Horas Trabajadas por IQF — ${workedHours === 'mes' ? 'Mensual' : 'Diario'}`;
@@ -100,6 +103,8 @@ export default function ChartWidget({ config, actions, rowOrder, onRowReorder, c
   const transformedData = visibleData && transform ? transform(visibleData) : visibleData;
   const isCards = effectiveConfig.type === 'cards';
   const widgetHeight = isCards || autoHeight ? 'auto' : { xs: 'auto', md: '100%' };
+
+  if (!showCharts && config.type !== 'table' && !isCards) return null;
 
   return (
     // "cards" widgets sit bare in the page's outer Stack (height:'100%',
@@ -157,13 +162,13 @@ export default function ChartWidget({ config, actions, rowOrder, onRowReorder, c
                     <TableChartOutlinedIcon sx={{ fontSize: 14 }} />
                   </Tooltip>
                 </ToggleButton>
-                <ToggleButton value="chart" aria-label="Vista de gráfica">
+                <ToggleButton disabled={!showCharts} value="chart" aria-label="Vista de gráfica">
                   <Tooltip title="Gráfica comparativa">
                     <InsertChartOutlinedIcon sx={{ fontSize: 14 }} />
                   </Tooltip>
                 </ToggleButton>
                 {hasTrend && (
-                  <ToggleButton value="trend" aria-label="Vista de tendencia">
+                  <ToggleButton disabled={!showCharts} value="trend" aria-label="Vista de tendencia">
                     <Tooltip title="Gráfica de tendencia">
                       <TimelineOutlinedIcon sx={{ fontSize: 14 }} />
                     </Tooltip>

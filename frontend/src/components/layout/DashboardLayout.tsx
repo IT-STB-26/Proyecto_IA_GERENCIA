@@ -1,3 +1,6 @@
+import { useFilters } from '../../context/FiltersContext';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
 import { useQueryClient } from '@tanstack/react-query';
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import { ReactNode, useEffect, useState } from 'react';
@@ -249,6 +252,7 @@ export default function DashboardLayout({
     </Stack>
   );
 
+  const { showCharts, setShowCharts } = useFilters();
   const desktopWidth = sidebarOpen ? SIDEBAR_OPEN : SIDEBAR_CLOSED;
 
   return (
@@ -285,6 +289,16 @@ export default function DashboardLayout({
               {isRefreshing ? 'Actualizando…' : 'Actualizar'}
             </Button>
           )}
+          <Button
+            size="small"
+            variant="outlined"
+            aria-pressed={!showCharts}
+            startIcon={showCharts ? <VisibilityOffOutlinedIcon /> : <VisibilityOutlinedIcon />}
+            onClick={() => setShowCharts(!showCharts)}
+            sx={{ borderColor: 'divider', color: 'text.secondary', whiteSpace: 'nowrap', fontSize: { xs: 11, sm: 13 }, px: { xs: 1, sm: 1.5 } }}
+          >
+            {showCharts ? 'Ocultar gráficas' : 'Mostrar gráficas'}
+          </Button>
           {currentView !== null && !isMobile && (
             <Tooltip title="¿Qué muestra esta página?">
               <IconButton

@@ -81,8 +81,10 @@ function visibleDatePoints(values: string[]): string[] {
 export default function DynamicChart({ config, data }: DynamicChartProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const { filters, showChartValues } = useFilters();
+  const { filters, showChartValues, showCharts } = useFilters();
   const rows = useMemo(() => applySort(data, config.sort), [data, config.sort]);
+
+  if (!showCharts) return null;
 
   const colors = config.colors ?? CHART_COLORS;
   const height = config.height ?? 340;

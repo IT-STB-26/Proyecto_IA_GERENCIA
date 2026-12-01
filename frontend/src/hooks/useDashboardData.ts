@@ -1,3 +1,4 @@
+import { manualRefreshMeta, refreshActiveQueries } from '../utils/refreshQueries';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fetchClasificadoPorMaquinaHoy,
@@ -117,6 +118,7 @@ export function useWidgetData(endpoint: DashboardEndpoint, extraParams?: Record<
       writeBrowserCache(cacheKey, data);
       return data;
     },
+    meta: manualRefreshMeta(() => fetchWidgetData(endpoint, filters, true, extraParams), data => writeBrowserCache(cacheKey, data)),
     initialData: cached?.data,
     initialDataUpdatedAt: cached?.updatedAt,
     enabled: enabled && filtersAreValid,
@@ -147,6 +149,7 @@ export function useIqfLive() {
       writeBrowserCache(cacheKey, data);
       return data;
     },
+    meta: manualRefreshMeta(() => fetchIqfLive(true, filters), data => writeBrowserCache(cacheKey, data)),
     initialData: cached?.data,
     initialDataUpdatedAt: cached?.updatedAt,
     enabled: !getDateFilterError(filters),
@@ -180,6 +183,7 @@ export function usePeladoLibrasHoy() {
       writeBrowserCache(cacheKey, data);
       return data;
     },
+    meta: manualRefreshMeta(() => fetchPeladoLibrasHoy(true), data => writeBrowserCache(cacheKey, data)),
     initialData: currentCache?.data,
     initialDataUpdatedAt: currentCache?.updatedAt,
     staleTime: LIVE_REFRESH_INTERVAL_MS,
@@ -215,6 +219,7 @@ export function usePeladoLibrasHoyTalla(enabled: boolean) {
       return data;
     },
     enabled,
+    meta: manualRefreshMeta(() => fetchPeladoLibrasHoyTalla(true), data => writeBrowserCache(cacheKey, data)),
     initialData: cached?.data,
     initialDataUpdatedAt: cached?.updatedAt,
     staleTime: LIVE_REFRESH_INTERVAL_MS,
@@ -247,6 +252,7 @@ export function usePeladoPorSala(minHours: number | null = null, turno = '', ena
       writeBrowserCache(cacheKey, data);
       return data;
     },
+    meta: manualRefreshMeta(() => fetchPeladoPorSala(true, minHours, turno), data => writeBrowserCache(cacheKey, data)),
     initialData: currentCache?.data,
     initialDataUpdatedAt: currentCache?.updatedAt,
     staleTime: LIVE_REFRESH_INTERVAL_MS,
@@ -277,6 +283,7 @@ export function useClasificadoPorMaquinaHoy() {
       writeBrowserCache(cacheKey, data);
       return data;
     },
+    meta: manualRefreshMeta(() => fetchClasificadoPorMaquinaHoy(true), data => writeBrowserCache(cacheKey, data)),
     initialData: cached?.data,
     initialDataUpdatedAt: cached?.updatedAt,
     staleTime: LIVE_REFRESH_INTERVAL_MS,
@@ -327,6 +334,7 @@ export function useProcesoResumen<T>(endpoint: ProcesoResumenEndpoint, extraPara
       writeBrowserCache(cacheKey, data);
       return data;
     },
+    meta: manualRefreshMeta(() => fetchProcesoResumen<T>(endpoint, true, extraParams), data => writeBrowserCache(cacheKey, data)),
     initialData: validCached?.data,
     initialDataUpdatedAt: validCached?.updatedAt,
     staleTime: LIVE_REFRESH_INTERVAL_MS,
@@ -344,100 +352,14 @@ export function useProcesoResumen<T>(endpoint: ProcesoResumenEndpoint, extraPara
   return { ...query, refreshNow };
 }
 
-const PROCESO_RESUMEN_ENDPOINTS: ProcesoResumenEndpoint[] = [
-  'recepcion-resumen',
-  'descabezado-resumen',
-  'clasificado-resumen',
-  'exportaciones-resumen',
-  'compra-mp-resumen',
-];
-
-/** Fuerza una lectura nueva de todos los widgets visibles y contadores. */
+/** Fuerza las consultas activas usando sus filtros y claves reales. */
 export function useRefreshDashboard() {
   const { filters } = useFilters();
   const queryClient = useQueryClient();
-
   return async (): Promise<void> => {
-    const filterError = getDateFilterError(filters);
-    if (filterError) throw new Error(filterError);
-
-    const activeQueries = queryClient.getQueryCache().findAll({
-      queryKey: ['dashboard'],
-      type: 'active',
-    });
-    const liveEndpoints = new Set<string>([
-      'iqf-tiempo-real',
-      'pelado-libras-hoy',
-      'pelado-libras-hoy-talla',
-      'pelado-talla-dominante-diaria:v1',
-      'pelado-por-sala:snapshot-v3',
-      ...PROCESO_RESUMEN_ENDPOINTS,
-    ]);
-    const endpoints = Array.from(
-      new Set(
-        activeQueries
-          .map((query) => query.queryKey[1])
-          .filter(
-            (endpoint): endpoint is DashboardEndpoint =>
-              typeof endpoint === 'string' && !liveEndpoints.has(endpoint),
-          ),
-      ),
-    );
-    const activeResumenEndpoints = PROCESO_RESUMEN_ENDPOINTS.filter((endpoint) =>
-      activeQueries.some((query) => query.queryKey[1] === endpoint),
-    );
-
-    const liveKey = ['dashboard', 'iqf-tiempo-real', filters.fechaFinal, filters.turno] as const;
-    const liveCacheKey = browserCacheKey(['live', 'by-day-v2', filters.fechaFinal, filters.turno]);
-    const peladoLiveKey = ['dashboard', 'pelado-libras-hoy'] as const;
-    const peladoLiveCacheKey = browserCacheKey(['pelado-libras-hoy', 'current']);
-
-    await Promise.all([
-      fetchIqfLive(true, filters).then((data) => {
-        writeBrowserCache(liveCacheKey, data);
-        queryClient.setQueryData<IqfLiveResponse>(liveKey, data);
-      }),
-      fetchPeladoLibrasHoy(true).then((data) => {
-        writeBrowserCache(peladoLiveCacheKey, data);
-        queryClient.setQueryData<PeladoLibrasHoyResponse>(peladoLiveKey, data);
-      }),
-      ...(activeQueries.some((query) => query.queryKey[1] === 'pelado-libras-hoy-talla') ? [
-        fetchPeladoLibrasHoyTalla(true).then((data) => {
-          writeBrowserCache(browserCacheKey(['pelado-libras-hoy-talla', 'current']), data);
-          queryClient.setQueryData(['dashboard', 'pelado-libras-hoy-talla'], data);
-        }),
-      ] : []),
-      ...(activeQueries.some((query) => query.queryKey[1] === 'pelado-talla-dominante-diaria:v1') ? [
-        fetchWidgetData('pelado-por-talla-dia', filters, true).then((data) => {
-          queryClient.setQueryData(['dashboard', 'pelado-talla-dominante-diaria:v1', filters], data);
-        }),
-      ] : []),
-      ...activeQueries.filter(query => query.queryKey[1] === 'pelado-por-sala:snapshot-v3').map(async query => {
-        const minHours = typeof query.queryKey[2] === 'number' ? query.queryKey[2] : null;
-        const turno = typeof query.queryKey[3] === 'string' ? query.queryKey[3] : '';
-        const data = await fetchPeladoPorSala(true, minHours, turno);
-        writeBrowserCache(browserCacheKey(['pelado-por-sala:snapshot-v3', minHours, turno]), data);
-        queryClient.setQueryData<PeladoPorSalaResponse>(query.queryKey, data);
-      }),
-      ...endpoints.map(async (endpoint) => {
-        const data = await fetchWidgetData(endpoint, filters, true);
-        const queryKey = ['dashboard', endpoint, filters] as const;
-        const cacheKey = browserCacheKey([
-          'widget',
-          endpoint,
-          filters.fechaInicial,
-          filters.fechaFinal,
-          filters.turno,
-        ]);
-        writeBrowserCache(cacheKey, data);
-        queryClient.setQueryData<DataRow[]>(queryKey, data);
-      }),
-      ...activeResumenEndpoints.map(async (endpoint) => {
-        const data = await fetchProcesoResumen(endpoint, true);
-        writeBrowserCache(browserCacheKey([endpoint, 'current']), data);
-        queryClient.setQueryData(['dashboard', endpoint], data);
-      }),
-    ]);
+    const error = getDateFilterError(filters);
+    if (error) throw new Error(error);
+    await refreshActiveQueries(queryClient);
   };
 }
 
@@ -446,6 +368,7 @@ export function useIqfShiftWeek(enabled: boolean) {
   return useQuery({
     queryKey: ['iqf-turnos-semana', filters.fechaFinal, filters.turno],
     queryFn: () => fetchIqfShiftWeek(filters),
+    meta: manualRefreshMeta(() => fetchIqfShiftWeek(filters, true)),
     enabled: enabled && !getDateFilterError(filters),
     staleTime: LIVE_REFRESH_INTERVAL_MS,
     refetchInterval: enabled ? LIVE_REFRESH_INTERVAL_MS : false,
