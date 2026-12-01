@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Box, Button, Checkbox, Divider, FormControlLabel, Popover, Stack, ToggleButton,
+  Alert, Box, Button, Checkbox, Divider, FormControlLabel, Popover, Stack, ToggleButton,
   ToggleButtonGroup, Typography,
 } from '@mui/material';
 import FilterAltOutlinedIcon from '@mui/icons-material/FilterAltOutlined';
@@ -9,14 +10,16 @@ import { useFilters } from '../../context/FiltersContext';
 import { useWidgetData } from '../../hooks/useDashboardData';
 import { apiClient } from '../../api/client';
 import ChartWidget from './ChartWidget';
+import { netProcessClientSizes } from '../../utils/netProcessClientSizes';
 import { withSelectedProcessDays } from '../../utils/netProcessDays';
 
 interface NetProcessWidgetProps {
   height?: number;
   userId: string;
+  canOrderClients: boolean;
 }
 
-type Granularidad = 'total' | 'dia' | 'semana' | 'mes';
+type Granularidad = 'total' | 'dia' | 'semana' | 'mes' | 'cliente-talla';
 
 const BASE_TITLE = 'Libras Congeladas Netas por Tipo de Proceso';
 const BASE_SUBTITLE = 'Incluye fresco y reempaque como tipos seleccionables';
@@ -32,7 +35,17 @@ function readHiddenProcesses(userId: string): Set<string> {
 }
 
 /** Cards y tabla por proceso con selector Total / Día / Semana / Mes. */
-export default function NetProcessWidget({ height, userId }: NetProcessWidgetProps) {
+export default function NetProcessWidget({ height, userId, canOrderClients }: NetProcessWidgetProps) {
+  const [orderSaving, setOrderSaving] = useState(false);
+  const [orderError, setOrderError] = useState('');
+  const queryClient = useQueryClient();
+  const orderKey = ['iqf', 'orden-clientes'];
+  const { data: sharedOrder, isError: orderFailed } = useQuery({
+    queryKey: orderKey,
+    queryFn: async () => (await apiClient.get<{ order: string[] }>('/dashboard/iqf-orden-clientes')).data.order,
+    refetchInterval: 60_000,
+    staleTime: 0,
+  });
   const [granularidad, setGranularidad] = useState<Granularidad>('total');
   const [hiddenProcesses, setHiddenProcesses] = useState<Set<string>>(() => readHiddenProcesses(userId));
   const [processAnchor, setProcessAnchor] = useState<HTMLElement | null>(null);
@@ -40,7 +53,9 @@ export default function NetProcessWidget({ height, userId }: NetProcessWidgetPro
   const { filters } = useFilters();
   const reportYear = filters.fechaFinal.slice(0, 4);
   const queryParams = {
-    periodo: granularidad === 'total' ? 'dia' : granularidad,
+    detalle: 'true',
+    clienteVersion: 'principal-v2',
+    periodo: granularidad === 'total' || granularidad === 'cliente-talla' ? 'dia' : granularidad,
     ...(granularidad === 'mes' ? { fechaInicial: `${reportYear}-01-01`, fechaFinal: `${reportYear}-12-31` } : {}),
   };
 
@@ -48,20 +63,22 @@ export default function NetProcessWidget({ height, userId }: NetProcessWidgetPro
     id: 'libras-netas-proceso-dia',
     type: granularidad === 'total' ? 'cards' : 'table',
     title: BASE_TITLE,
-    subtitle: granularidad === 'total'
-      ? 'Total acumulado · rango de fechas, turno y procesos seleccionados'
+    subtitle: granularidad === 'cliente-talla'
+      ? 'Libras netas por cliente principal y talla · rango de fechas, turno y procesos seleccionados'
+      : granularidad === 'total'
+      ? 'Total acumulado · fechas, turno y filtros seleccionados'
       : `${BASE_SUBTITLE} · día y semana: rango seleccionado · mes: año seleccionado`,
     endpoint: 'libras-netas-proceso-dia',
-    xField: granularidad === 'total' ? 'proceso' : 'periodo',
-    xLabel: granularidad === 'dia' ? 'Fecha' : granularidad === 'semana' ? 'Semana' : 'Mes',
+    xField: granularidad === 'cliente-talla' ? 'clientePrincipal' : granularidad === 'total' ? 'proceso' : 'periodo',
+    xLabel: granularidad === 'cliente-talla' ? 'Cliente principal' : granularidad === 'dia' ? 'Fecha' : granularidad === 'semana' ? 'Semana' : 'Mes',
     stickyFirstColumn: granularidad !== 'total',
     yField: 'libras',
-    seriesField: granularidad === 'total' ? undefined : 'proceso',
+    seriesField: granularidad === 'cliente-talla' ? 'talla' : granularidad === 'total' ? undefined : 'proceso',
     totalAggregation: 'sum',
     valueFormat: 'number',
     sort: granularidad === 'total' ? { field: 'libras', direction: 'desc' } : undefined,
     showTotalCard: granularidad === 'total',
-    showAverageRow: granularidad !== 'total',
+    showAverageRow: granularidad !== 'total' && granularidad !== 'cliente-talla',
     averageLabel: granularidad === 'dia' ? 'Promedio por día' : granularidad === 'semana' ? 'Promedio por semana' : 'Promedio por mes',
     averageActivePeriodsOnly: granularidad === 'mes',
     ...(granularidad === 'mes' ? {
@@ -75,6 +92,9 @@ export default function NetProcessWidget({ height, userId }: NetProcessWidgetPro
     ...(processRows ?? []).map((row) => String(row.proceso ?? '')).filter(Boolean),
     ...hiddenProcesses,
   ])).sort((a, b) => a.localeCompare(b)), [hiddenProcesses, processRows]);
+  const sizeOrder = useMemo(() => Array.from(new Set((processRows ?? [])
+    .map(row => String(row.talla ?? 'Sin talla'))))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [processRows]);
   const visibleProcesses = processes.filter((process) => !hiddenProcesses.has(process)).length;
 
   useEffect(() => {
@@ -119,7 +139,21 @@ export default function NetProcessWidget({ height, userId }: NetProcessWidgetPro
   });
 
   const visibleRows = (rows: DataRow[]): DataRow[] => {
-    const visible = rows.filter((row) => !hiddenProcesses.has(String(row.proceso ?? '')));
+    const filtered = rows.filter(row => !hiddenProcesses.has(String(row.proceso ?? '')));
+    if (granularidad === 'cliente-talla') return netProcessClientSizes(filtered);
+    const grouped = new Map<string, DataRow>();
+    for (const row of filtered) {
+      const proceso = String(row.proceso);
+      const key = JSON.stringify([row.periodo, proceso]);
+      const current = grouped.get(key) ?? { periodo: row.periodo, proceso, libras: 0, fechasTrabajadas: [] };
+      current.libras = Number(current.libras) + Number(row.libras ?? 0);
+      current.fechasTrabajadas = Array.from(new Set([
+        ...(Array.isArray(current.fechasTrabajadas) ? current.fechasTrabajadas : []),
+        ...(Array.isArray(row.fechasTrabajadas) ? row.fechasTrabajadas : []),
+      ]));
+      grouped.set(key, current);
+    }
+    const visible = withSelectedProcessDays(Array.from(grouped.values()));
     if (granularidad === 'total') {
       const totals = new Map<string, number>();
       for (const row of visible) {
@@ -147,9 +181,41 @@ export default function NetProcessWidget({ height, userId }: NetProcessWidgetPro
     return withSelectedProcessDays([...visible, ...empty]);
   };
 
+  const reorderClient = async (source: string, target: string) => {
+    if (!canOrderClients || orderSaving || !sharedOrder) return;
+    const visibleClients = netProcessClientSizes((processRows ?? []).filter(row => !hiddenProcesses.has(String(row.proceso ?? ''))))
+      .map(row => String(row.clientePrincipal));
+    const next = [...new Set([...sharedOrder, ...visibleClients.filter(client => !sharedOrder.includes(client)).sort((a, b) => a.localeCompare(b))])];
+    if (!next.includes(source) || !next.includes(target) || source === target) return;
+    const targetIndex = next.indexOf(target);
+    next.splice(next.indexOf(source), 1);
+    next.splice(targetIndex, 0, source);
+    setOrderSaving(true);
+    setOrderError('');
+    await queryClient.cancelQueries({ queryKey: orderKey });
+    queryClient.setQueryData(orderKey, next);
+    try {
+      const response = await apiClient.put<{ order: string[] }>('/dashboard/iqf-orden-clientes', { order: next });
+      queryClient.setQueryData(orderKey, response.data.order);
+    } catch {
+      queryClient.setQueryData(orderKey, sharedOrder);
+      setOrderError('No se pudo guardar el orden de clientes. Intenta nuevamente.');
+    } finally { setOrderSaving(false); }
+  };
+
   return (
+    <>
+    {granularidad === 'cliente-talla' && (orderError || orderFailed) && <Alert severity="error" onClose={() => setOrderError('')}>
+      {orderError || 'No se pudo cargar el orden compartido de clientes.'}
+    </Alert>}
+    {granularidad === 'cliente-talla' && canOrderClients && <Typography role="status" variant="caption" color="text.secondary">
+      {orderSaving ? 'Guardando orden…' : 'Arrastra el nombre del cliente para ordenar para todos.'}
+    </Typography>}
     <ChartWidget
       config={config}
+      onRowReorder={granularidad === 'cliente-talla' && canOrderClients && !orderSaving && !orderFailed && sharedOrder ? (source, target) => void reorderClient(source, target) : undefined}
+      rowOrder={granularidad === 'cliente-talla' ? sharedOrder : undefined}
+      columnOrder={granularidad === 'cliente-talla' ? sizeOrder : undefined}
       queryParams={queryParams}
       transform={visibleRows}
       actions={
@@ -169,9 +235,9 @@ export default function NetProcessWidget({ height, userId }: NetProcessWidgetPro
             onClose={() => setProcessAnchor(null)}
             anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
           >
-            <Box sx={{ p: 1.5, minWidth: 260, maxHeight: 360, overflowY: 'auto' }}>
+            <Box sx={{ p: 2, width: 320, maxWidth: 'calc(100vw - 32px)', maxHeight: '70vh', overflowY: 'auto' }}>
               <Stack direction="row" justifyContent="space-between" alignItems="center" mb={.5}>
-                <Typography variant="caption" fontWeight={800} color="text.secondary">TIPOS DE PROCESO</Typography>
+                <Typography variant="caption" fontWeight={800} color="text.secondary">TIPOS DE PROCESO ({visibleProcesses}/{processes.length})</Typography>
                 <Stack direction="row" spacing={1}>
                   <Button size="small" sx={{ fontSize: 11, minWidth: 0, p: 0 }} onClick={() => setHiddenProcesses(new Set())}>Todos</Button>
                   <Button size="small" sx={{ fontSize: 11, minWidth: 0, p: 0 }} onClick={() => setHiddenProcesses(new Set(processes))}>Ninguno</Button>
@@ -201,9 +267,11 @@ export default function NetProcessWidget({ height, userId }: NetProcessWidgetPro
             <ToggleButton value="dia" aria-label="Vista por día">Día</ToggleButton>
             <ToggleButton value="semana" aria-label="Vista por semana">Semana</ToggleButton>
             <ToggleButton value="mes" aria-label="Vista por mes">Mes</ToggleButton>
+            <ToggleButton value="cliente-talla" aria-label="Vista de cliente principal por talla">Cliente × talla</ToggleButton>
           </ToggleButtonGroup>
         </>
       }
     />
+    </>
   );
 }

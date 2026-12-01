@@ -55,10 +55,16 @@ SELECT
   CASE WHEN a.fkTipo = 2 THEN 'REEMPAQUE'
        WHEN a.fkTipo = 4 THEN 'FRESCO'
        ELSE a.NombreTipoProceso END AS Proceso,
+  COALESCE(NULLIF(LTRIM(RTRIM(cp.NombreCliente)), ''), 'Sin cliente principal') AS ClientePrincipal,
+  a.Talla,
+  a.EstiloFinal,
   empaque.Turno,
   CAST(a.DiaProduccion2024 AS DATE) AS Dia,
   SUM(a.PesoLibras) AS Libras
 FROM dbo.AV_Produccion_Diaria_Resumen a
+LEFT JOIN dbo.OrdenesProduccion op ON op.IdOrdenProduccion = a.IdOrdenProduccion
+LEFT JOIN dbo.Empresas destino ON destino.IDEmpresa = NULLIF(op.fkClienteDestinoOP, 0)
+LEFT JOIN dbo.ClientesProduccion cp ON cp.IDCliente = destino.fkClienteProduccion
 CROSS APPLY (VALUES (${packingShiftSql('a')})) empaque(Turno)
 WHERE CAST(a.DiaProduccion2024 AS DATE) BETWEEN @Fecha_Inicial AND @Fecha_Final
   AND a.VaEjecutivo = 1
@@ -66,6 +72,7 @@ WHERE CAST(a.DiaProduccion2024 AS DATE) BETWEEN @Fecha_Inicial AND @Fecha_Final
 GROUP BY CASE WHEN a.fkTipo = 2 THEN 'REEMPAQUE'
               WHEN a.fkTipo = 4 THEN 'FRESCO'
               ELSE a.NombreTipoProceso END,
+  cp.NombreCliente, a.Talla, a.EstiloFinal,
   empaque.Turno, CAST(a.DiaProduccion2024 AS DATE)
 `;
 

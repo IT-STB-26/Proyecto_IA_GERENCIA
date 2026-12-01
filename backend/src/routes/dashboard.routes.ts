@@ -8,7 +8,7 @@ import * as procesos from '../controllers/procesos.controller';
 import { asyncHandler } from '../middleware/errorHandler';
 import { requirePermission } from '../middleware/sessionAuth';
 import { getUserPreference, saveUserPreference } from '../services/user-preferences.service';
-import { getPeelingMonthlyGoal, savePeelingMonthlyGoal, getPeelingDailyGoal, savePeelingDailyGoal, getClassifiedSizeOrder, getClassifiedSizes, saveClassifiedSizeOrder } from '../services/shared-config.service';
+import { getIqfClientOrder, saveIqfClientOrder, getPeelingMonthlyGoal, savePeelingMonthlyGoal, getPeelingDailyGoal, savePeelingDailyGoal, getClassifiedSizeOrder, getClassifiedSizes, saveClassifiedSizeOrder } from '../services/shared-config.service';
 
 import { getPeladoWorkdays, getPeladoPorEstilo } from '../services/dashboard.service';
 
@@ -83,6 +83,19 @@ for (const stage of ['recepcion', 'cola', 'clasificado', 'pelado'] as FreshInven
 router.get('/libras-netas-proceso', iqf, asyncHandler(controller.getLibrasNetasPorProceso));
 router.get('/libras-netas-proceso-dia', iqf, asyncHandler(controller.getLibrasNetasPorProcesoDia));
 router.get('/libras-netas-proceso-mes', iqf, asyncHandler(controller.getLibrasNetasPorProcesoMes));
+router.get('/iqf-orden-clientes', iqf, asyncHandler(async (_req, res) => {
+  res.json({ order: await getIqfClientOrder() });
+}));
+router.put('/iqf-orden-clientes', iqf, requirePermission('ordenar_clientes_iqf'), asyncHandler(async (req, res) => {
+  const order: unknown = req.body?.order;
+  if (!Array.isArray(order) || order.length > 500
+    || !order.every(client => typeof client === 'string' && client.trim().length > 0 && client.length <= 200)
+    || new Set(order).size !== order.length) {
+    res.status(400).json({ error: 'El orden de clientes no es válido.' }); return;
+  }
+  await saveIqfClientOrder(order);
+  res.json({ order });
+}));
 router.get('/iqf-preferencias-procesos', iqf, asyncHandler(async (_req, res) => {
   const hiddenProcesses = await getUserPreference<string[]>(res.locals.authUser.id, IQF_HIDDEN_PROCESSES_PREFERENCE);
   res.json({ hiddenProcesses });

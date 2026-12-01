@@ -17,7 +17,7 @@ const STACK_GAPS = 24;      // dos espacios de spacing={1.5}
 const GRID_ROW_GAP = 16;    // spacing={2}
 const CARD_CHROME = 96;     // cardcontent padding + title block + margin
 
-export default function DashboardPage({ userId }: { userId: string }) {
+export default function DashboardPage({ userId, canOrderClients }: { userId: string; canOrderClients: boolean }) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const filtersRef = useRef<HTMLDivElement>(null);
@@ -140,7 +140,7 @@ export default function DashboardPage({ userId }: { userId: string }) {
           ref={netProcessRef}
           sx={{ gridColumn: '1 / -1', minWidth: 0 }}
         >
-          <NetProcessWidget height={heights.netas} userId={userId} />
+          <NetProcessWidget height={heights.netas} userId={userId} canOrderClients={canOrderClients} />
         </Box>
         <Box
           sx={{

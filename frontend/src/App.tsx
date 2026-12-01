@@ -209,7 +209,7 @@ export default function App() {
         ) : view === 'pelado' ? (
           <PeladoPage userId={user.id} canEditGoal={tienePermiso(user, 'definir_meta_pelado')} />
         ) : view === 'dashboard' ? (
-          <DashboardPage userId={user.id} />
+          <DashboardPage userId={user.id} canOrderClients={tienePermiso(user, 'ordenar_clientes_iqf')} />
         ) : (
           <SinAcceso />
         )}

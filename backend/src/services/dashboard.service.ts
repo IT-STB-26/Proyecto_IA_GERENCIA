@@ -102,11 +102,24 @@ export async function getLibrasNetasPorProceso(
  * por tipo de proceso — alimenta la vista "Día" / "Mensual" del mismo
  * reporte, sin alterar la consulta ni el agregado "Total" original.
  */
+/** Categorías comerciales según el cliente principal del destino de la OP. */
+function netFrozenCategory(row: SqlRow): string {
+  const principal = pickString(row, 'ClientePrincipal').toUpperCase();
+  if (principal.includes('RECHAZO')) {
+    if (principal.includes('PELADO') || principal.includes('PD')) return 'Lbs Rechazo PD';
+    if (principal.includes('WSO') || `${pickString(row, 'Proceso')} ${pickString(row, 'EstiloFinal')}`.toUpperCase().includes('WSO')) return 'Lbs Rechazo WSO';
+    return 'Otros';
+  }
+  if (principal.includes('FRANCIA')) return 'Lbs Francias';
+  if (principal.includes('UK') || principal.includes('LFF')) return 'Lbs UK';
+  return 'Otros';
+}
+
 async function fetchNetProcessGroups(
   fechaInicial: string,
   fechaFinal: string,
   turno?: string,
-): Promise<{ dia: string; proceso: string; libras: number }[]> {
+): Promise<{ dia: string; proceso: string; libras: number; clientePrincipal: string; talla: string; categoria: string }[]> {
   const rows = await runQuery(
     NET_FROZEN_BY_PROCESS_DAILY_QUERY,
     dateParams(fechaInicial, fechaFinal),
@@ -114,6 +127,9 @@ async function fetchNetProcessGroups(
   return rows
     .filter((row) => !turno || matchesTurno(pickString(row, 'Turno'), turno))
     .map((row) => ({
+      clientePrincipal: pickString(row, 'ClientePrincipal').trim() || 'Sin cliente principal',
+      talla: pickString(row, 'Talla').trim() || 'Sin talla',
+      categoria: netFrozenCategory(row),
       dia: pickString(row, 'Dia'),
       proceso: pickString(row, 'Proceso'),
       libras: pickNumber(row, 'Libras'),
@@ -154,9 +170,22 @@ function aggregateNetProcessByPeriod(
 
 /** Libras netas por proceso, por día, dentro del rango de fechas filtrado. */
 export async function getLibrasNetasPorProcesoDia(
-  filters: DashboardFilters, period: ReportPeriod = 'dia',
+  filters: DashboardFilters, period: ReportPeriod = 'dia', detalle = false,
 ): Promise<NetProcessPeriodRow[]> {
   const groups = await fetchNetProcessGroups(filters.fechaInicial, filters.fechaFinal, filters.turno);
+  if (detalle) {
+    const dimensions = new Map<string, typeof groups>();
+    for (const group of groups) {
+      const key = JSON.stringify([group.clientePrincipal, group.talla, group.categoria]);
+      const items = dimensions.get(key) ?? [];
+      items.push(group);
+      dimensions.set(key, items);
+    }
+    return Array.from(dimensions.values()).flatMap(items =>
+      aggregateNetProcessByPeriod(items, dia => reportPeriodOf(dia, period)).map(row => ({
+        ...row, clientePrincipal: items[0].clientePrincipal, talla: items[0].talla, categoria: items[0].categoria,
+      })));
+  }
   return aggregateNetProcessByPeriod(groups, (dia) => reportPeriodOf(dia, period));
 }
 

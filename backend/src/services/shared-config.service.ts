@@ -15,8 +15,16 @@ export async function getClassifiedSizes(): Promise<string[]> {
 }
 
 export async function getClassifiedSizeOrder(): Promise<string[]> {
+  return getSharedOrder(CLASSIFIED_SIZE_ORDER);
+}
+
+export async function getIqfClientOrder(): Promise<string[]> {
+  return getSharedOrder('iqf.orden-clientes');
+}
+
+async function getSharedOrder(key: string): Promise<string[]> {
   const result = await (await getAuthPool()).request()
-    .input('key', sql.NVarChar(80), CLASSIFIED_SIZE_ORDER)
+    .input('key', sql.NVarChar(80), key)
     .query<{ valor: string }>(`
       SELECT valor FROM dbo.dashboard_configuracion_compartida WHERE clave = @key
     `);
@@ -25,8 +33,16 @@ export async function getClassifiedSizeOrder(): Promise<string[]> {
 }
 
 export async function saveClassifiedSizeOrder(order: string[]): Promise<void> {
+  return saveSharedOrder(CLASSIFIED_SIZE_ORDER, order);
+}
+
+export async function saveIqfClientOrder(order: string[]): Promise<void> {
+  return saveSharedOrder('iqf.orden-clientes', order);
+}
+
+async function saveSharedOrder(key: string, order: string[]): Promise<void> {
   await (await getAuthPool()).request()
-    .input('key', sql.NVarChar(80), CLASSIFIED_SIZE_ORDER)
+    .input('key', sql.NVarChar(80), key)
     .input('value', sql.NVarChar(sql.MAX), JSON.stringify(order))
     .query(`
       MERGE dbo.dashboard_configuracion_compartida WITH (HOLDLOCK) AS target

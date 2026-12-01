@@ -13,6 +13,7 @@ export const PERMISOS = [
   'pelado',
   'definir_meta_pelado',
   'iqf',
+  'ordenar_clientes_iqf',
   'exportaciones',
   'inventario',
   'cargas',

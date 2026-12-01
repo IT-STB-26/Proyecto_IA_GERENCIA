@@ -31,6 +31,8 @@ interface ChartWidgetProps {
   workedHours?: 'dia' | 'mes';
   /** Controles adicionales mostrados en la cabecera, junto al selector tabla/gráfica */
   actions?: ReactNode;
+  rowOrder?: string[];
+  onRowReorder?: (source: string, target: string) => void;
   columnOrder?: string[];
   onColumnReorder?: (source: string, target: string) => void;
   emptyText?: string;
@@ -51,7 +53,7 @@ type ViewMode = 'table' | 'chart' | 'trend';
  * DynamicChart. Si el config declara `altChartType`, muestra un selector
  * para alternar entre vista de tabla y gráfica comparativa.
  */
-export default function ChartWidget({ config, actions, columnOrder, onColumnReorder, emptyText = 'Sin datos para los filtros seleccionados.', transform, workedHours, queryParams, autoHeight = false }: ChartWidgetProps) {
+export default function ChartWidget({ config, actions, rowOrder, onRowReorder, columnOrder, onColumnReorder, emptyText = 'Sin datos para los filtros seleccionados.', transform, workedHours, queryParams, autoHeight = false }: ChartWidgetProps) {
   const { data, isLoading, isError, error } = useWidgetData(config.endpoint, queryParams);
   const [view, setView] = useState<ViewMode>('chart');
   const [report, setReport] = useState<'rate' | 'hours'>('rate');
@@ -217,7 +219,7 @@ export default function ChartWidget({ config, actions, columnOrder, onColumnReor
             ) : (
               <Box sx={{ flex: autoHeight ? '0 0 auto' : 1, minHeight: 0 }}>
                 {effectiveConfig.type === 'table' ? (
-                  <PivotTable autoHeight={autoHeight} config={effectiveConfig} data={transformedData} columnOrder={columnOrder} onColumnReorder={onColumnReorder} />
+                  <PivotTable onRowReorder={onRowReorder} rowOrder={rowOrder} autoHeight={autoHeight} config={effectiveConfig} data={transformedData} columnOrder={columnOrder} onColumnReorder={onColumnReorder} />
                 ) : (
                   <DynamicChart config={effectiveConfig} data={transformedData} />
                 )}

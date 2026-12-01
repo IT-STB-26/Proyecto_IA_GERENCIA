@@ -17,6 +17,8 @@ interface PivotTableProps {
   config: ChartConfig;
   autoHeight?: boolean;
   data: DataRow[];
+  rowOrder?: string[];
+  onRowReorder?: (source: string, target: string) => void;
   columnOrder?: string[];
   onColumnReorder?: (source: string, target: string) => void;
 }
@@ -52,7 +54,9 @@ const SHARE_SX = {
  * son promedios ponderados por weightField (número de grupos), lo que
  * reproduce exactamente los Grand Total del reporte oficial.
  */
-export default function PivotTable({ config, data, columnOrder, onColumnReorder, autoHeight = false }: PivotTableProps) {
+export default function PivotTable({ config, data, rowOrder, onRowReorder, columnOrder, onColumnReorder, autoHeight = false }: PivotTableProps) {
+  const rowDrag = useRef<{ source: string; target: string; y: number; moved: boolean } | null>(null);
+  const [rowDropTarget, setRowDropTarget] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(0);
   useEffect(() => {
@@ -91,7 +95,12 @@ export default function PivotTable({ config, data, columnOrder, onColumnReorder,
       });
     }
     return {
-      periodos: Array.from(rowSet).sort(),
+      periodos: Array.from(rowSet).sort((a, b) => {
+        const ai = rowOrder?.indexOf(a) ?? -1;
+        const bi = rowOrder?.indexOf(b) ?? -1;
+        if (ai >= 0 || bi >= 0) return (ai >= 0 ? ai : Infinity) - (bi >= 0 ? bi : Infinity);
+        return a.localeCompare(b);
+      }),
       columnas: Array.from(colSet).sort((a, b) => {
         const aPosition = columnOrder?.indexOf(a) ?? -1;
         const bPosition = columnOrder?.indexOf(b) ?? -1;
@@ -102,7 +111,7 @@ export default function PivotTable({ config, data, columnOrder, onColumnReorder,
       }),
       cells: cellMap,
     };
-  }, [data, config.xField, colField, valueField, weightField, columnOrder]);
+  }, [data, config.xField, colField, valueField, weightField, columnOrder, rowOrder]);
 
   const extraByPeriodo = useMemo(() => {
     const result = new Map<string, Map<string, number>>();
@@ -342,8 +351,57 @@ export default function PivotTable({ config, data, columnOrder, onColumnReorder,
         </TableHead>
         <TableBody>
           {periodos.map((periodo) => (
-            <TableRow key={periodo} hover>
-              <TableCell sx={{ fontWeight: 600, bgcolor: 'background.paper', ...firstColumnSx }}>{formatPeriodo(periodo)}</TableCell>
+            <TableRow key={periodo} hover data-pivot-row={periodo}>
+              <TableCell
+                tabIndex={onRowReorder ? 0 : undefined}
+                aria-label={onRowReorder ? `${periodo}. Arrastra para ordenar; también puedes usar Alt y las flechas arriba o abajo.` : undefined}
+                title={onRowReorder ? 'Arrastra para ordenar para todos' : undefined}
+                onPointerDown={onRowReorder ? event => {
+                  if (event.button !== 0) return;
+                  rowDrag.current = { source: periodo, target: periodo, y: event.clientY, moved: false };
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                } : undefined}
+                onPointerMove={onRowReorder ? event => {
+                  const drag = rowDrag.current;
+                  if (!drag) return;
+                  if (Math.abs(event.clientY - drag.y) > 5) drag.moved = true;
+                  if (!drag.moved) return;
+                  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-pivot-row]');
+                  if (target && containerRef.current?.contains(target)) {
+                    drag.target = target.getAttribute('data-pivot-row') ?? drag.source;
+                    setRowDropTarget(drag.target);
+                  } else {
+                    drag.target = drag.source;
+                    setRowDropTarget(null);
+                  }
+                  const container = containerRef.current;
+                  if (container) {
+                    const bounds = container.getBoundingClientRect();
+                    if (event.clientY < bounds.top + 40) container.scrollTop -= 12;
+                    if (event.clientY > bounds.bottom - 40) container.scrollTop += 12;
+                  }
+                } : undefined}
+                onPointerUp={onRowReorder ? () => {
+                  const drag = rowDrag.current;
+                  rowDrag.current = null;
+                  setRowDropTarget(null);
+                  if (drag?.moved && drag.source !== drag.target) onRowReorder(drag.source, drag.target);
+                } : undefined}
+                onPointerCancel={() => { rowDrag.current = null; setRowDropTarget(null); }}
+                onLostPointerCapture={() => { rowDrag.current = null; setRowDropTarget(null); }}
+                onKeyDown={onRowReorder ? event => {
+                  if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+                  event.preventDefault();
+                  const target = periodos[periodos.indexOf(periodo) + (event.key === 'ArrowUp' ? -1 : 1)];
+                  if (target) onRowReorder(periodo, target);
+                } : undefined}
+                sx={{ fontWeight: 600, bgcolor: 'background.paper', ...firstColumnSx,
+                  ...(onRowReorder && { cursor: 'grab', userSelect: 'none', touchAction: 'none', '&:active': { cursor: 'grabbing' } }),
+                  ...(rowDropTarget === periodo && { boxShadow: 'inset 0 3px #164a8b', bgcolor: '#e3eefb' }),
+                }}>
+                {onRowReorder && <DragIndicatorIcon sx={{ fontSize: 15, verticalAlign: 'middle', mr: .5, color: 'primary.main' }} />}
+                {formatPeriodo(periodo)}
+              </TableCell>
               {extraColumns.map((extraCol) => (
                 <Fragment key={extraCol.field}>
                 <TableCell align="right">

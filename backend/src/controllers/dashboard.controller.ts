@@ -74,12 +74,13 @@ export async function getLibrasNetasPorProceso(req: Request, res: Response): Pro
 export async function getLibrasNetasPorProcesoDia(req: Request, res: Response): Promise<void> {
   const filters = parseFilters(req);
   const period = parseReportPeriod(req);
+  const detalle = req.query.detalle === 'true';
   const forceRefresh = req.query.refresh === 'true';
   res.json(
     await withTtlCache(
-      JSON.stringify(['libras-netas-proceso-dia:periodos-v3:empaque-v1', period, filters]),
+      JSON.stringify(['libras-netas-proceso-dia:principal-v2', period, filters, detalle]),
       REPORT_CACHE_MS,
-      () => dashboardService.getLibrasNetasPorProcesoDia(filters, period),
+      () => dashboardService.getLibrasNetasPorProcesoDia(filters, period, detalle),
       forceRefresh,
     ),
   );
