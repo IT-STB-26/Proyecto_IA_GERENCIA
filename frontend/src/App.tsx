@@ -19,6 +19,7 @@ import ExportacionesPage from './pages/ExportacionesPage';
 import PowerBIPage from './pages/PowerBIPage';
 import PrestamosPage from './pages/PrestamosPage';
 import RankingsPage from './pages/RankingsPage';
+import ExecutiveReportsPage from './pages/ExecutiveReportsPage';
 import ProcessSummaryPage from './pages/ProcessSummaryPage';
 import ProductionStaffPage from './pages/ProductionStaffPage';
 import RendimientosPage from './pages/RendimientosPage';
@@ -43,6 +44,7 @@ const PERMISO_POR_VISTA: Record<DashboardView, Permiso> = {
   prestamos: 'prestamos',
   rendimientos: 'rendimientos',
   'resumen-procesos': 'resumen_procesos',
+  'reportes-ejecutivos': 'reportes_ejecutivos',
   personal: 'personal',
   rankings: 'rankings',
   'power-bi': 'power_bi',
@@ -63,6 +65,7 @@ const VIEW_ORDER: DashboardView[] = [
   'prestamos',
   'rendimientos',
   'resumen-procesos',
+  'reportes-ejecutivos',
   'personal',
   'rankings',
   'power-bi',
@@ -190,6 +193,8 @@ export default function App() {
           <PrestamosPage />
         ) : view === 'rankings' ? (
           <RankingsPage userId={user.id} />
+        ) : view === 'reportes-ejecutivos' ? (
+          <ExecutiveReportsPage userId={user.id} />
         ) : view === 'resumen-procesos' ? (
           <ProcessSummaryPage userId={user.id} />
         ) : view === 'personal' ? (

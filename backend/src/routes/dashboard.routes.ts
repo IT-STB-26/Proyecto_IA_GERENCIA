@@ -1,3 +1,4 @@
+import { executiveReportDates, getExecutiveReports, executiveDetailScope, getExecutiveDetail } from '../services/executive-reports.service';
 import { env } from '../config/env';
 import { STAFF_RANGE_MAX_DAYS, getProductionStaff, getProductionStaffHistory, getProductionStaffRange, staffToday, validStaffDate } from '../services/production-staff.service';
 import { Router } from 'express';
@@ -17,6 +18,16 @@ import { getCachedProcessSummary } from '../services/process-summary.service';
 import { getEmployeeRankings } from '../services/rankings.service';
 
 const router = Router();
+router.get('/reportes-ejecutivos', requirePermission('reportes_ejecutivos'), asyncHandler(async (req, res) => {
+  const today = staffToday();
+  const { fechaInicial, fechaFinal } = executiveReportDates(req.query.fechaInicial, req.query.fechaFinal, today);
+  res.json(await getExecutiveReports(fechaInicial, fechaFinal, req.query.refresh === 'true'));
+}));
+router.get('/reportes-ejecutivos/detalle', requirePermission('reportes_ejecutivos'), asyncHandler(async (req, res) => {
+  const { fechaInicial, fechaFinal } = executiveReportDates(req.query.fechaInicial, req.query.fechaFinal, staffToday());
+  const scope = executiveDetailScope(req.query);
+  res.json(await getExecutiveDetail(fechaInicial, fechaFinal, scope, req.query.refresh === 'true'));
+}));
 router.get('/rankings/:process', requirePermission('rankings'), asyncHandler(async (req, res) => {
   const process = req.params.process;
   if (!['pelado', 'descabezado'].includes(process)) {

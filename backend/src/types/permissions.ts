@@ -22,6 +22,7 @@ export const PERMISOS = [
   'prestamos',
   'rendimientos',
   'resumen_procesos',
+  'reportes_ejecutivos',
   'personal',
   'rankings',
   'power_bi',

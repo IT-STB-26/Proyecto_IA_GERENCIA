@@ -24,7 +24,8 @@
     "test:resumen-procesos": "npm run build && node --test tests/process-summary.test.cjs tests/process-summary-cache.test.cjs",
     "test:inventario-fresco": "npm run build && node --test tests/fresh-inventory.test.cjs",
     "reconcile:personal": "tsx src/scripts/reconcile-staff-report.ts",
-    "test:ordenes-compra": "npm run build && node --test tests/purchase-orders.test.cjs"
+    "test:ordenes-compra": "npm run build && node --test tests/purchase-orders.test.cjs",
+    "test:reportes-ejecutivos": "npm run build && node --test tests/executive-reports.test.cjs"
   },
   "dependencies": {
     "@azure/msal-node": "^6.0.0",
