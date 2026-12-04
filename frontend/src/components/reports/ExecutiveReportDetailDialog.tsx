@@ -1,8 +1,6 @@
 import { Fragment, useState } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, LinearProgress, Skeleton, Stack, Tab, Tabs, Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, Typography } from '@mui/material';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
-import ExpandMoreOutlinedIcon from '@mui/icons-material/ExpandMoreOutlined';
-import ChevronRightOutlinedIcon from '@mui/icons-material/ChevronRightOutlined';
 import { groupExecutiveDetailByClient, ExecutiveDetailMetrics as Metrics, ExecutiveDetailRow as DetailRow } from '../../utils/executiveReportDetail';
 import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
@@ -34,7 +32,6 @@ export default function ExecutiveReportDetailDialog({ selection, userId, onClose
   const [tab, setTab] = useState<'daily' | 'orders'>('daily');
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
-  const [expandedClients, setExpandedClients] = useState<Map<string, boolean>>(() => new Map());
   const { totals: originalTotals, ...params } = selection;
   const query = useQuery({
     queryKey: ['reportes-ejecutivos-detalle-v2', userId, params],
@@ -51,7 +48,7 @@ export default function ExecutiveReportDetailDialog({ selection, userId, onClose
   const visibleGroups = groups.slice(page * pageSize, (page + 1) * pageSize);
   const showProcess = selection.view === 'clientes';
   const showClientType = selection.view !== 'proceso-cliente';
-  const columns = orders ? ['Fecha', 'Orden de producción', ...(showClientType ? ['Tipo de cliente'] : []), ...(showProcess ? ['Proceso'] : []), 'Talla', 'Estilo final', 'Registros'] : ['Fecha'];
+  const columns = orders ? ['Cliente', 'Fecha', 'Orden de producción', ...(showClientType ? ['Tipo de cliente'] : []), ...(showProcess ? ['Proceso'] : []), 'Talla', 'Estilo final', 'Registros'] : ['Fecha'];
   const errorMessage = isAxiosError(query.error) && typeof query.error.response?.data?.error === 'string' ? query.error.response.data.error : 'No se pudo cargar el detalle de esta fila.';
 
   return <Dialog open onClose={onClose} fullWidth maxWidth="xl" aria-labelledby="executive-detail-title" PaperProps={{ sx: { borderRadius: 2 } }}>
@@ -79,7 +76,7 @@ export default function ExecutiveReportDetailDialog({ selection, userId, onClose
           <Tab value="daily" label="Por día" sx={{ textTransform: 'none' }} />
           <Tab value="orders" label="Órdenes de producción" sx={{ textTransform: 'none' }} />
         </Tabs>
-        <Typography variant="caption" color="text.secondary">{orders ? 'Órdenes agrupadas por cliente, con sus subtotales. Despliega un cliente para consultar sus órdenes, tallas y estilos finales.' : 'Libras producidas cada día dentro del período seleccionado.'}</Typography>
+        <Typography variant="caption" color="text.secondary">{orders ? 'Cada cliente ocupa una sola celda que abarca sus órdenes, con un subtotal al final del grupo.' : 'Libras producidas cada día dentro del período seleccionado.'}</Typography>
         {query.isFetching && <LinearProgress sx={{ height: 2 }} />}
         <TableContainer sx={{ maxHeight: '48vh', border: 1, borderColor: 'divider', borderRadius: 1 }}>
           <Table stickyHeader size="small" aria-label={orders ? 'Órdenes de producción de la fila seleccionada' : 'Producción diaria de la fila seleccionada'} sx={{ minWidth: orders ? 1250 : 620, '& th': { bgcolor: '#f5f8fc', fontWeight: 700 }, '& th, & td': { py: 1.4, px: 1.5, fontSize: 12 } }}>
@@ -90,25 +87,22 @@ export default function ExecutiveReportDetailDialog({ selection, userId, onClose
                 <TableCell>{dateLabel(row.fecha)}</TableCell>
                 {metrics.map(([key]) => <TableCell key={key} align="right" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: key === 'librasFinales' ? 700 : 400, color: key === 'librasFinales' ? '#0f766e' : 'text.primary' }}>{number(row[key])}</TableCell>)}
               </TableRow>)}
-              {orders && visibleGroups.map(group => {
-                const expanded = expandedClients.get(group.cliente) ?? groups.length === 1;
-                return <Fragment key={group.cliente}>
-                  <TableRow sx={{ '& td': { bgcolor: '#edf3f9', borderTop: '1px solid #dfe6ef', fontWeight: 700 } }}>
-                    <TableCell colSpan={columns.length}>
-                      <Button size="small" color="inherit" aria-expanded={expanded} aria-label={`${expanded ? 'Ocultar' : 'Ver'} órdenes de ${group.cliente}`} onClick={() => setExpandedClients(current => new Map(current).set(group.cliente, !expanded))} startIcon={expanded ? <ExpandMoreOutlinedIcon /> : <ChevronRightOutlinedIcon />} sx={{ textAlign: 'left', justifyContent: 'flex-start', textTransform: 'none', minHeight: 30 }}>
-                        {group.cliente}<Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>{group.rows.length} {group.rows.length === 1 ? 'detalle' : 'detalles'}</Typography>
-                      </Button>
-                    </TableCell>
-                    {metrics.map(([key]) => <TableCell key={key} align="right" sx={{ fontVariantNumeric: 'tabular-nums', color: key === 'librasFinales' ? '#0f766e' : 'text.primary' }}>{number(group.totals[key])}</TableCell>)}
-                  </TableRow>
-                  {expanded && group.rows.map((detail, index) => <TableRow key={index} hover>
-                    <TableCell>{dateLabel(detail.fecha)}</TableCell><TableCell sx={{ fontWeight: 700 }}>{detail.ordenProduccion}</TableCell>
-                    {showClientType && <TableCell>{detail.tipoCliente}</TableCell>}{showProcess && <TableCell>{detail.proceso}</TableCell>}
-                    <TableCell>{detail.talla}</TableCell><TableCell>{detail.estiloFinal}</TableCell><TableCell align="right">{detail.registros.toLocaleString('en-US')}</TableCell>
-                    {metrics.map(([key]) => <TableCell key={key} align="right" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: key === 'librasFinales' ? 700 : 400, color: key === 'librasFinales' ? '#0f766e' : 'text.primary' }}>{number(detail[key])}</TableCell>)}
-                  </TableRow>)}
-                </Fragment>;
-              })}
+              {orders && visibleGroups.map(group => <Fragment key={group.cliente}>
+                {group.rows.map((detail, index) => <TableRow key={index} hover>
+                  {index === 0 && <TableCell component="th" scope="rowgroup" rowSpan={group.rows.length + 1} sx={{ verticalAlign: 'top', minWidth: 145, maxWidth: 200, whiteSpace: 'normal', borderRight: 1, borderRightColor: 'divider', borderTop: 1, borderTopColor: 'divider' }}>
+                    <Typography variant="body2" fontWeight={700}>{group.cliente}</Typography>
+                    <Typography variant="caption" color="text.secondary">{group.rows.length} {group.rows.length === 1 ? 'detalle' : 'detalles'}</Typography>
+                  </TableCell>}
+                  <TableCell>{dateLabel(detail.fecha)}</TableCell><TableCell sx={{ fontWeight: 700 }}>{detail.ordenProduccion}</TableCell>
+                  {showClientType && <TableCell>{detail.tipoCliente}</TableCell>}{showProcess && <TableCell>{detail.proceso}</TableCell>}
+                  <TableCell>{detail.talla}</TableCell><TableCell>{detail.estiloFinal}</TableCell><TableCell align="right">{detail.registros.toLocaleString('en-US')}</TableCell>
+                  {metrics.map(([key]) => <TableCell key={key} align="right" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: key === 'librasFinales' ? 700 : 400, color: key === 'librasFinales' ? '#0f766e' : 'text.primary' }}>{number(detail[key])}</TableCell>)}
+                </TableRow>)}
+                <TableRow sx={{ '& td': { bgcolor: '#edf3f9', fontWeight: 700, borderBottom: '1px solid #dfe6ef' } }}>
+                  <TableCell colSpan={columns.length - 1}>Subtotal del cliente</TableCell>
+                  {metrics.map(([key]) => <TableCell key={key} align="right" sx={{ fontVariantNumeric: 'tabular-nums', color: key === 'librasFinales' ? '#0f766e' : 'text.primary' }}>{number(group.totals[key])}</TableCell>)}
+                </TableRow>
+              </Fragment>)}
               {data && !rows.length && <TableRow><TableCell colSpan={columns.length + metrics.length} align="center">Sin producción para esta selección.</TableCell></TableRow>}
               {data && rows.length > 0 && <TableRow sx={{ '& td': { bgcolor: '#eaf0f8', fontWeight: 800 } }}><TableCell colSpan={columns.length}>Total del período</TableCell>{metrics.map(([key]) => <TableCell key={key} align="right">{number(data.totals[key])}</TableCell>)}</TableRow>}
             </TableBody>
