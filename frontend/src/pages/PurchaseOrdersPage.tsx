@@ -15,7 +15,7 @@ const time = (value: string | null) => value && Number.isFinite(Date.parse(value
 const tableSx = { '& th': { bgcolor: '#f1f5f9', fontWeight: 800 }, '& td, & th': { px: 1.5, py: 1.2, fontSize: 12.5 }, '& td': { fontVariantNumeric: 'tabular-nums' }, '& tfoot td': { bgcolor: '#f8fafc', fontWeight: 800 } };
 
 export default function PurchaseOrdersPage({ userId }: { userId: string }) {
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [client, setClient] = useState('');
   const [size, setSize] = useState('');
@@ -37,7 +37,7 @@ export default function PurchaseOrdersPage({ userId }: { userId: string }) {
   const clear = () => { setSearch(''); setClient(''); setSize(''); setDelay(''); resetPage(); };
   const hasFilters = !!(search || client || size || delay);
   const error = isAxiosError(query.error) && typeof query.error.response?.data?.error === 'string' ? query.error.response.data.error : 'No se pudieron consultar las órdenes. Intenta actualizar.';
-  return <Stack spacing={2} sx={{ py: 1, minWidth: 0 }}>
+  return <Stack spacing={1} sx={{ pb: 1, minWidth: 0 }}>
     <Stack direction="row" alignItems="center" justifyContent="space-between" gap={2} useFlexGap flexWrap="wrap">
       <Stack direction="row" gap={1.25} alignItems="center"><Box sx={{ display: 'flex', p: 1, borderRadius: 2, bgcolor: '#eaf4ff', color: '#2563eb' }}><ReceiptLongOutlinedIcon /></Box><Box><Typography variant="h5" fontWeight={800}>Órdenes de Compra</Typography><Typography variant="body2" color="text.secondary">Contratos y productos pendientes por cliente</Typography></Box></Stack>
       <Stack direction="row" gap={1}>
@@ -46,7 +46,7 @@ export default function PurchaseOrdersPage({ userId }: { userId: string }) {
       </Stack>
     </Stack>
     {query.isError && <Alert severity="error" action={<Button color="inherit" onClick={() => void query.refetch()}>Reintentar</Button>}>{error}{query.data ? ' Se conserva la última consulta correcta; revisa su fecha de actualización.' : ''}</Alert>}
-    <Collapse in={filtersOpen}>
+    <Collapse in={filtersOpen} unmountOnExit>
       <Paper id="purchase-order-filters" variant="outlined" sx={{ p: 1.5, borderRadius: 2.5 }}>
       <Stack direction="row" gap={1.5} useFlexGap flexWrap="wrap">
         <TextField size="small" label="Buscar orden o producto" placeholder="Contrato, cliente, código, producto o talla" value={search} onChange={event => { setSearch(event.target.value); resetPage(); }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchOutlinedIcon fontSize="small" /></InputAdornment> }} sx={{ flex: '1 1 280px' }} />
@@ -66,7 +66,6 @@ export default function PurchaseOrdersPage({ userId }: { userId: string }) {
       ].map(metric => <Paper variant="outlined" key={metric.label} sx={{ px: 1.5, py: 1, borderRadius: 2, borderColor: '#e2e8f0', borderTop: `2px solid ${metric.color}` }}><Typography fontSize={11} lineHeight={1.3} fontWeight={700} color="text.secondary">{metric.label}</Typography><Typography fontSize={{ xs: 22, md: 26 }} fontWeight={800} color={metric.color} sx={{ fontVariantNumeric: 'tabular-nums', lineHeight: 1.2, my: 0.25 }}>{amount(metric.value)}</Typography><Typography fontSize={10} lineHeight={1.3} color="text.secondary">{metric.unit}</Typography></Paper>)}
     </Box>}
     <Paper variant="outlined" sx={{ borderRadius: 3, overflow: 'hidden', borderColor: '#e2e8f0' }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} sx={{ p: 1.75 }}><Typography fontWeight={800}>Órdenes y contratos</Typography><Chip size="small" label={query.data ? `${orders.length} órdenes · ${lines.length} líneas` : query.isLoading ? 'Consultando…' : 'Sin datos'} variant="outlined" /></Stack>
       {query.isFetching && <LinearProgress sx={{ height: 2 }} />}
       <TableContainer sx={{ maxHeight: '60vh' }}><Table size="small" stickyHeader aria-label="Órdenes de compra pendientes" sx={{ ...tableSx, minWidth: 850 }}>
         <TableHead><TableRow><TableCell>Cliente</TableCell><TableCell>Contrato / orden</TableCell><TableCell>Producto</TableCell><TableCell align="right">Kg pendientes</TableCell><TableCell align="right">Masters pendientes</TableCell><TableCell align="right">Semanas de atraso</TableCell></TableRow></TableHead>
