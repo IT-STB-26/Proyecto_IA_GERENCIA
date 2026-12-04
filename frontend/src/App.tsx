@@ -11,6 +11,7 @@ import PurchaseOrdersPage from './pages/PurchaseOrdersPage';
 import PreloadPage from './pages/PreloadPage';
 import InventoryPage from './pages/InventoryPage';
 import FreshInventoryPage from './pages/FreshInventoryPage';
+import CompraMpGerenciaPage from './pages/CompraMpGerenciaPage';
 import CompraMateriaPrimaPage from './pages/CompraMateriaPrimaPage';
 import RecepcionPage from './pages/RecepcionPage';
 import DescabezadoPage from './pages/DescabezadoPage';
@@ -30,6 +31,7 @@ import { Permiso, tienePermiso } from './config/permissions';
 
 const PERMISO_POR_VISTA: Record<DashboardView, Permiso> = {
   'compra-materia-prima': 'compra_materia_prima',
+  'compra-mp-gerencia': 'compra_mp_gerencia',
   recepcion: 'recepcion',
   descabezado: 'descabezado',
   clasificado: 'clasificado',
@@ -52,6 +54,7 @@ const PERMISO_POR_VISTA: Record<DashboardView, Permiso> = {
 
 const VIEW_ORDER: DashboardView[] = [
   'compra-materia-prima',
+  'compra-mp-gerencia',
   'recepcion',
   'descabezado',
   'clasificado',
@@ -171,7 +174,9 @@ export default function App() {
           persistView(next);
         }}
       >
-        {view === 'compra-materia-prima' ? (
+        {view === 'compra-mp-gerencia' ? (
+          <CompraMpGerenciaPage userId={user.id} />
+        ) : view === 'compra-materia-prima' ? (
           <CompraMateriaPrimaPage userId={user.id} />
         ) : view === 'recepcion' ? (
           <RecepcionPage />

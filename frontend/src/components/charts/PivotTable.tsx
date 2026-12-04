@@ -16,6 +16,7 @@ import { formatPeriodo, formatValue } from '../../utils/format';
 interface PivotTableProps {
   config: ChartConfig;
   autoHeight?: boolean;
+  additionalFooterRows?: { label: string; values: Record<string, number>; total: number; format: ValueFormat }[];
   data: DataRow[];
   rowOrder?: string[];
   onRowReorder?: (source: string, target: string) => void;
@@ -54,7 +55,7 @@ const SHARE_SX = {
  * son promedios ponderados por weightField (número de grupos), lo que
  * reproduce exactamente los Grand Total del reporte oficial.
  */
-export default function PivotTable({ config, data, rowOrder, onRowReorder, columnOrder, onColumnReorder, autoHeight = false }: PivotTableProps) {
+export default function PivotTable({ config, data, rowOrder, onRowReorder, columnOrder, onColumnReorder, autoHeight = false, additionalFooterRows = [] }: PivotTableProps) {
   const rowDrag = useRef<{ source: string; target: string; y: number; moved: boolean } | null>(null);
   const [rowDropTarget, setRowDropTarget] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -531,6 +532,14 @@ export default function PivotTable({ config, data, rowOrder, onRowReorder, colum
               {trailingColumns.map((column) => <TableCell key={column.field} align="right" sx={AVERAGE_SX}>—</TableCell>)}
             </TableRow>
           )}
+          {additionalFooterRows.map(row => <TableRow key={row.label}>
+            <TableCell sx={{ ...TOTAL_SX, ...firstColumnSx }}>{row.label}</TableCell>
+            {extraColumns.map(extraCol => <Fragment key={extraCol.field}><TableCell sx={TOTAL_SX}>—</TableCell>{config.hourlyPerPersonColumn && extraCol.field === config.hourlyPerPersonColumn.hoursField && <TableCell sx={TOTAL_SX}>—</TableCell>}</Fragment>)}
+            {columnas.map(col => <TableCell key={col} align="right" sx={TOTAL_SX}>{formatValue(row.values[col] ?? 0, row.format)}</TableCell>)}
+            <TableCell align="right" sx={TOTAL_SX}>{formatValue(row.total, row.format)}</TableCell>
+            {config.teamHourlyColumn && <TableCell sx={TOTAL_SX}>—</TableCell>}{config.dailyAverageColumn && <TableCell sx={TOTAL_SX}>—</TableCell>}
+            {trailingColumns.map(column => <TableCell key={column.field} sx={TOTAL_SX}>—</TableCell>)}
+          </TableRow>)}
         </TableFooter>
       </Table>
     </TableContainer>

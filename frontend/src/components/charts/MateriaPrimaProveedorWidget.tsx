@@ -1,3 +1,5 @@
+import { compraMpMonthlyCosts } from '../../utils/compraMpGerencia';
+import type { WidgetSource } from '../../types/widgetSource';
 import { useFilters } from '../../context/FiltersContext';
 import { useMemo, useState } from 'react';
 import {
@@ -7,6 +9,7 @@ import {
   CardContent,
   CircularProgress,
   Stack,
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
@@ -14,6 +17,7 @@ import {
 } from '@mui/material';
 import TableChartOutlinedIcon from '@mui/icons-material/TableChartOutlined';
 import InsertChartOutlinedIcon from '@mui/icons-material/InsertChartOutlined';
+import { formatValue } from '../../utils/format';
 import { ChartConfig, CompraMpMateriaPrimaRow, DataRow } from '../../types';
 import { useWidgetData } from '../../hooks/useDashboardData';
 import PivotTable from './PivotTable';
@@ -38,8 +42,9 @@ type ViewMode = 'chart' | 'table';
  * por talla) — renderiza PivotTable/DynamicChart directamente, igual que
  * hace ChartWidget internamente.
  */
-export default function MateriaPrimaProveedorWidget({ hidden, height }: { hidden: Set<string>; height?: number }) {
-  const { data, isLoading, isError, error } = useWidgetData('compra-mp-materia-prima');
+export default function MateriaPrimaProveedorWidget({ hidden, height, source, costMode = false }: { hidden: Set<string>; height?: number; source?: WidgetSource; costMode?: boolean }) {
+  const sqlQuery = useWidgetData('compra-mp-materia-prima', undefined, !source);
+  const { data, isLoading, isError, error } = source ?? sqlQuery;
   const rows = (data ?? []) as CompraMpMateriaPrimaRow[];
 
   const [dimension, setDimension] = useState<Dimension>('proveedor');
@@ -72,13 +77,16 @@ export default function MateriaPrimaProveedorWidget({ hidden, height }: { hidden
     return Array.from(map.values()).map((c) => ({ ...c, libras: Number(c.libras.toFixed(2)) }));
   }, [rows, hidden, dimension]);
 
+  const costTotals = useMemo(() => source && data ? compraMpMonthlyCosts(data, hidden, dimension, new Date().getFullYear()) : null, [source, data, hidden, dimension]);
+  const costColumns = costTotals ? Object.keys(costTotals.values).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })) : [];
+  const costFooter = costTotals ? { label: 'Total costos USD', values: costTotals.values, total: source?.totals?.costo ?? costTotals.total, format: 'currency' as const } : null;
   const dimensionLabel = dimension === 'proveedor' ? 'Proveedor' : 'Talla';
   const baseConfig: ChartConfig = {
     id: 'compra-mp-materia-prima',
     type: view === 'table' ? 'table' : 'column',
-    title: `Materia Prima por ${dimensionLabel} — Mensual`,
-    subtitle: `Enero a diciembre ${new Date().getFullYear()} · libras WSO por mes y ${dimensionLabel.toLowerCase()} · fuente: AV_MateriaPrima`,
-    endpoint: 'compra-mp-materia-prima',
+    title: `${costMode ? 'Costo de Materia Prima' : 'Materia Prima'} por ${dimensionLabel} — Mensual`,
+    subtitle: `Enero a diciembre ${new Date().getFullYear()} · ${costMode ? 'costos USD' : 'libras WSO'} por mes y ${dimensionLabel.toLowerCase()} · fuente: ${source ? 'API de compras' : 'AV_MateriaPrima'}`,
+    endpoint: source ? 'compra-mp-gerencia/mensual' : 'compra-mp-materia-prima',
     xField: 'periodo',
     xLabel: 'Mes',
     stickyFirstColumn: true,
@@ -86,11 +94,11 @@ export default function MateriaPrimaProveedorWidget({ hidden, height }: { hidden
     seriesField: 'serie',
     totalAggregation: 'sum',
     showShareRow: true,
-    valueFormat: 'number',
-    unitLabel: 'lbs WSO',
+    valueFormat: costMode ? 'currency' : 'number',
+    unitLabel: costMode ? 'USD' : 'lbs WSO',
     // La tarjeta también contiene título y controles: reservarles espacio
     // evita que ApexCharts dibuje el eje X fuera del borde inferior.
-    height: height ? Math.max(height - 100, 240) : undefined,
+    height: height ? Math.max(height - (costFooter && view === 'chart' ? 180 : 100), 240) : undefined,
     colorByLabel: true,
     monthAbbreviationAxis: true,
   };
@@ -159,13 +167,19 @@ export default function MateriaPrimaProveedorWidget({ hidden, height }: { hidden
           <ErrorBoundary label="Error al renderizar el widget">
             <Box sx={{ flex: 1, minHeight: 0 }}>
               {view === 'table' ? (
-                <PivotTable config={baseConfig} data={chartRows} />
+                <PivotTable config={baseConfig} data={chartRows} additionalFooterRows={costFooter ? [costFooter] : undefined} />
               ) : (
                 <DynamicChart config={baseConfig} data={chartRows} />
               )}
             </Box>
           </ErrorBoundary>
         )}
+        {!isLoading && !isError && chartRows.length > 0 && view === 'chart' && costFooter && <TableContainer sx={{ mt: 1, flexShrink: 0, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+          <Table size="small" aria-label="Totales de costos mensuales" sx={{ '& th, & td': { py: .65, px: 1.25, fontSize: 11, whiteSpace: 'nowrap' }, '& th': { bgcolor: '#f1f5f9', fontWeight: 700 }, '& td': { bgcolor: '#eaf0f8', fontWeight: 800 } }}>
+            <TableHead><TableRow><TableCell>{dimensionLabel}</TableCell>{costColumns.map(col => <TableCell key={col} align="right">{col}</TableCell>)}<TableCell align="right">Total general</TableCell></TableRow></TableHead>
+            <TableBody><TableRow><TableCell>{costFooter.label}</TableCell>{costColumns.map(col => <TableCell key={col} align="right">{formatValue(costFooter.values[col], 'currency')}</TableCell>)}<TableCell align="right">{formatValue(costFooter.total, 'currency')}</TableCell></TableRow></TableBody>
+          </Table>
+        </TableContainer>}
       </CardContent>
     </Card>
   );

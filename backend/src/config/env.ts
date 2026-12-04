@@ -30,6 +30,8 @@ export const env = {
   PORT: numberFromEnv('PORT', 3002, 1, 65535),
   CORS_ORIGIN: process.env.CORS_ORIGIN ?? '',
   API_KEY: process.env.API_KEY ?? '',
+  COMPRA_MP_API_URL: process.env.COMPRA_MP_API_URL?.trim() || 'https://erp.esfseafood.com/api/externo/compra-mp',
+  API_KEY_GERENCIA_AI: process.env.API_KEY_GERENCIA_AI?.trim() ?? '',
   PURCHASE_ORDERS_API_URL: process.env.PURCHASE_ORDERS_API_URL?.trim() ?? '',
   PURCHASE_ORDERS_API_KEY: process.env.PURCHASE_ORDERS_API_KEY?.trim() ?? '',
   LOGIN_PASSWORD: process.env.LOGIN_PASSWORD ?? '',

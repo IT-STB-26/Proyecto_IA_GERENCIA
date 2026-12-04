@@ -1,3 +1,4 @@
+import { compraMpFilters, getCompraMpGerencia, getCompraMpPeriods } from '../services/compra-mp-gerencia.service';
 import { executiveReportDates, getExecutiveReports, executiveDetailScope, getExecutiveDetail } from '../services/executive-reports.service';
 import { env } from '../config/env';
 import { STAFF_RANGE_MAX_DAYS, getProductionStaff, getProductionStaffHistory, getProductionStaffRange, staffToday, validStaffDate } from '../services/production-staff.service';
@@ -18,6 +19,27 @@ import { getCachedProcessSummary } from '../services/process-summary.service';
 import { getEmployeeRankings } from '../services/rankings.service';
 
 const router = Router();
+router.get('/compra-mp-gerencia/periodos', requirePermission('compra_mp_gerencia'), asyncHandler(async (req, res) => {
+  const period = req.query.periodo;
+  if (period !== 'dia' && period !== 'semana' && period !== 'mes') { res.status(400).json({ error: 'Período no válido.' }); return; }
+  const filters = compraMpFilters(req.query, staffToday(), 'mensual');
+  res.json(await getCompraMpPeriods(period, filters, staffToday(), req.query.refresh === 'true'));
+}));
+router.get('/compra-mp-gerencia/preferencias-proveedores', requirePermission('compra_mp_gerencia'), asyncHandler(async (_req, res) => {
+  res.json({ hiddenProviders: await getUserPreference<string[]>(res.locals.authUser.id, 'compra-mp-gerencia.proveedores.ocultos') });
+}));
+router.put('/compra-mp-gerencia/preferencias-proveedores', requirePermission('compra_mp_gerencia'), asyncHandler(async (req, res) => {
+  const hidden: unknown = req.body?.hiddenProviders;
+  if (!Array.isArray(hidden) || hidden.length > 500 || !hidden.every(value => typeof value === 'string' && value.length > 0 && value.length <= 200)) { res.status(400).json({ error: 'Selección de proveedores no válida.' }); return; }
+  await saveUserPreference(res.locals.authUser.id, 'compra-mp-gerencia.proveedores.ocultos', [...new Set(hidden)]);
+  res.json({ message: 'Selección de proveedores guardada.' });
+}));
+for (const report of ['mensual', 'compromisos', 'precios'] as const) {
+  router.get(`/compra-mp-gerencia/${report}`, requirePermission('compra_mp_gerencia'), asyncHandler(async (req, res) => {
+    const filters = compraMpFilters(req.query, staffToday(), report);
+    res.json(await getCompraMpGerencia(report, filters, req.query.refresh === 'true'));
+  }));
+}
 router.get('/reportes-ejecutivos', requirePermission('reportes_ejecutivos'), asyncHandler(async (req, res) => {
   const today = staffToday();
   const { fechaInicial, fechaFinal } = executiveReportDates(req.query.fechaInicial, req.query.fechaFinal, today);

@@ -48,6 +48,7 @@ export interface IqfRateRow extends DataRow {
 }
 
 export type DashboardEndpoint =
+  | 'compra-mp-gerencia/mensual'
   | 'libras-netas-proceso'
   | 'libras-netas-proceso-dia'
   | 'libras-netas-proceso-mes'

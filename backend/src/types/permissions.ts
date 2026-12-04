@@ -6,6 +6,7 @@
  */
 export const PERMISOS = [
   'compra_materia_prima',
+  'compra_mp_gerencia',
   'recepcion',
   'descabezado',
   'clasificado',

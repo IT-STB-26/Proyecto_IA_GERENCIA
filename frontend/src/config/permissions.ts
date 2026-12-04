@@ -6,6 +6,7 @@
  */
 export const PERMISOS = [
   'compra_materia_prima',
+  'compra_mp_gerencia',
   'recepcion',
   'descabezado',
   'clasificado',
@@ -35,6 +36,7 @@ export type Permiso = (typeof PERMISOS)[number];
 
 export const PERMISO_LABELS: Record<Permiso, string> = {
   compra_materia_prima: 'Compra de materia Prima',
+  compra_mp_gerencia: 'Compra MP Gerencial',
   recepcion: 'Recepción',
   descabezado: 'Descabezado',
   clasificado: 'Clasificado',

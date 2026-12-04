@@ -61,6 +61,7 @@ import PageDevDetailsDialog from './PageDevDetailsDialog';
 
 export type DashboardView =
   | 'compra-materia-prima'
+  | 'compra-mp-gerencia'
   | 'recepcion'
   | 'descabezado'
   | 'clasificado'
@@ -106,6 +107,7 @@ const NAVIGATION_GROUPS: NavigationGroup[] = [
   ] },
   { id: 'produccion', label: 'Producción', icon: <SetMealOutlinedIcon fontSize="small" />, items: [
     { view: 'compra-materia-prima', label: 'Compra de materia prima', permission: 'compra_materia_prima', icon: <ShoppingCartOutlinedIcon fontSize="small" /> },
+    { view: 'compra-mp-gerencia', label: 'Compra MP Gerencial', permission: 'compra_mp_gerencia', icon: <ShoppingCartOutlinedIcon fontSize="small" /> },
     { view: 'recepcion', label: 'Recepción', permission: 'recepcion', icon: <MoveToInboxOutlinedIcon fontSize="small" /> },
     { view: 'inventario-fresco', label: 'Inventario fresco', permission: 'inventario_fresco', icon: <KitchenOutlinedIcon fontSize="small" /> },
     { view: 'descabezado', label: 'Descabezado', permission: 'descabezado', icon: <SetMealOutlinedIcon fontSize="small" /> },

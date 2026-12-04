@@ -256,3 +256,36 @@ correcta en pantalla. No se interpretan errores como una lista vacía de pendien
 
 Pruebas: `cd backend && npm run test:ordenes-compra`; desde la raíz,
 `./backend/node_modules/.bin/tsx --test frontend/tests/purchase-orders.test.ts`.
+
+### Compra MP Gerencial
+
+**Producción → Compra MP Gerencial** reutiliza los mismos componentes de la
+página Compra de materia prima: contadores HOSO de día/semana/mes, tarjetas WSO y
+Entero con selección de proveedores y reportes Diario/Semanal/Mensual/Por talla. Agrega costos USD en los
+contadores y proveedores, y precios y costos por proveedor/cliente y talla.
+Al elegir un reporte, su tabla reemplaza las tarjetas dentro del bloque; cada
+vista ofrece Libras WSO, Libras HOSO y Ver costos. Pulsar la vista activa
+restaura las tarjetas. Mensual se ordena de enero a diciembre; se eliminó el
+bloque mensual inferior para evitar duplicar ese reporte.
+
+Configurar `COMPRA_MP_API_URL=https://erp.esfseafood.com/api/externo/compra-mp`
+y `API_KEY_GERENCIA_AI` únicamente en `backend/.env`. Permiso: `compra_mp_gerencia`.
+La llave nunca se envía al navegador. Las preferencias de proveedores son
+independientes de las de la página original.
+
+Las rutas locales `GET /api/dashboard/compra-mp-gerencia/{mensual,compromisos,precios}`
+conservan sus filtros documentados. `GET .../periodos?periodo=dia|semana|mes`
+consolida por proveedor: consulta cada día seleccionado (hasta 366), cada una de
+las últimas doce semanas, o el año en curso para mensual, con hasta cuatro
+solicitudes simultáneas. No distribuye un total mensual entre fechas.
+`GET/PUT .../preferencias-proveedores` guarda la selección por usuario.
+Caché de origen de 60 segundos y actualización manual con `refresh=true`.
+
+WSO, HOSO, costos y precios ponderados se conservan como los entrega la API;
+la dolarización y la prioridad compromiso/factura no se reconstruyen en la UI.
+Las libras sin precio se identifican sin inventar un monto. Los errores de
+origen no se convierten en ceros ni reportes diarios parciales.
+
+Pruebas: `cd backend && npm run test:compra-mp-gerencia`.
+Conexión real: `COMPRA_MP_LIVE_TEST=true CACHE_ENABLED=false npm run test:compra-mp-gerencia`.
+Desde la raíz: `./backend/node_modules/.bin/tsx --test frontend/tests/compra-mp-gerencia.test.ts`.

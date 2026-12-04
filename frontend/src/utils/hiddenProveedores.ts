@@ -4,7 +4,7 @@ import { apiClient } from '../api/client';
 const ENDPOINT = '/dashboard/compra-mp-preferencias-proveedores';
 
 /** Selección compartida de proveedores, persistida únicamente en la BD por usuario autenticado. */
-export function useHiddenProveedores(userId: string) {
+export function useHiddenProveedores(userId: string, endpoint = ENDPOINT) {
   const [selection, setSelection] = useState<{ userId: string; hidden: Set<string> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -19,7 +19,7 @@ export function useHiddenProveedores(userId: string) {
     setSelection(null);
     setError(null);
     // Esperar escrituras pendientes antes de volver a leer la selección.
-    void queue.current.then(() => apiClient.get<{ hiddenProviders: string[] | null }>(ENDPOINT))
+    void queue.current.then(() => apiClient.get<{ hiddenProviders: string[] | null }>(endpoint))
       .then(({ data }) => {
         if (generation.current !== token) return;
         const next = { userId, hidden: new Set(data.hiddenProviders ?? []) };
@@ -29,7 +29,7 @@ export function useHiddenProveedores(userId: string) {
         if (generation.current === token) setError('No se pudo cargar tu selección de proveedores desde la base de datos.');
       });
     return () => { generation.current += 1; };
-  }, [userId, attempt]);
+  }, [userId, endpoint, attempt]);
 
   const setHidden: Dispatch<SetStateAction<Set<string>>> = useCallback((update) => {
     const previous = current.current;
@@ -45,7 +45,7 @@ export function useHiddenProveedores(userId: string) {
     queue.current = queue.current.then(async () => {
       if (generation.current !== token) return;
       try {
-        await apiClient.put(ENDPOINT, { hiddenProviders: Array.from(hidden) });
+        await apiClient.put(endpoint, { hiddenProviders: Array.from(hidden) });
         if (generation.current === token && revision.current === change) setError(null);
       } catch {
         if (generation.current === token && revision.current === change) {
@@ -53,7 +53,7 @@ export function useHiddenProveedores(userId: string) {
         }
       }
     });
-  }, [userId]);
+  }, [userId, endpoint]);
 
   return {
     hidden: selection?.userId === userId ? selection.hidden : new Set<string>(),

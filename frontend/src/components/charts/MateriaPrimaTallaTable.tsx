@@ -1,3 +1,5 @@
+import type { ValueFormat } from '../../types';
+import type { WidgetSource } from '../../types/widgetSource';
 import { ReactNode, useMemo } from 'react';
 import {
   Alert,
@@ -22,6 +24,8 @@ interface Props {
   emptyText?: string;
   maxHeight?: number;
   hiddenProviders?: Set<string>;
+  source?: WidgetSource;
+  valueFormat?: ValueFormat;
 }
 
 interface SourceRow {
@@ -45,8 +49,11 @@ export default function MateriaPrimaTallaTable({
   emptyText = 'Sin datos para los filtros seleccionados.',
   maxHeight = 460,
   hiddenProviders,
+  source,
+  valueFormat = 'number',
 }: Props) {
-  const { data, isLoading, isError, error, dataUpdatedAt } = useWidgetData('compra-mp-por-talla');
+  const sqlQuery = useWidgetData('compra-mp-por-talla', undefined, !source);
+  const { data, isLoading, isError, error, dataUpdatedAt } = source ?? sqlQuery;
   const allRows = (data ?? []) as unknown as SourceRow[];
   const rows = useMemo(
     () => (hiddenProviders?.size ? allRows.filter((row) => !hiddenProviders.has(row.proveedor)) : allRows),
@@ -111,15 +118,15 @@ export default function MateriaPrimaTallaTable({
                 return (
                   <TableRow key={proveedor} hover>
                     <TableCell sx={{ position: 'sticky', left: 0, zIndex: 1, bgcolor: 'background.paper', fontWeight: 700 }}>{proveedor}</TableCell>
-                    {report.tallas.map((talla) => <TableCell key={talla} align="right">{formatValue(valores.get(talla) ?? 0, 'number')}</TableCell>)}
-                    <TableCell align="right" sx={{ fontWeight: 800 }}>{formatValue(total, 'number')}</TableCell>
+                    {report.tallas.map((talla) => <TableCell key={talla} align="right">{formatValue(valores.get(talla) ?? 0, valueFormat)}</TableCell>)}
+                    <TableCell align="right" sx={{ fontWeight: 800 }}>{formatValue(total, valueFormat)}</TableCell>
                   </TableRow>
                 );
               })}
               <TableRow>
                 <TableCell sx={{ ...TOTAL_SX, position: 'sticky', left: 0, zIndex: 1 }}>Total talla</TableCell>
-                {report.tallas.map((talla) => <TableCell key={talla} align="right" sx={TOTAL_SX}>{formatValue(report.totalTalla.get(talla) ?? 0, 'number')}</TableCell>)}
-                <TableCell align="right" sx={TOTAL_SX}>{formatValue(report.totalGeneral, 'number')}</TableCell>
+                {report.tallas.map((talla) => <TableCell key={talla} align="right" sx={TOTAL_SX}>{formatValue(report.totalTalla.get(talla) ?? 0, valueFormat)}</TableCell>)}
+                <TableCell align="right" sx={TOTAL_SX}>{formatValue(report.totalGeneral, valueFormat)}</TableCell>
               </TableRow>
             </TableBody>
           </Table>

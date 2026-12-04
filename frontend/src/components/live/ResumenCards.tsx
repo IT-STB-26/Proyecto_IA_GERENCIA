@@ -42,6 +42,7 @@ interface ResumenCardsProps {
   maxColumns?: number;
   /** Mantiene visibles las tarjetas aunque todos los valores sean cero. */
   showWhenAllZero?: boolean;
+  detailPlacement?: 'inline' | 'below';
 }
 
 /**
@@ -63,6 +64,7 @@ export default function ResumenCards({
   emptyText = 'Sin datos para hoy.',
   maxColumns,
   showWhenAllZero = false,
+  detailPlacement = 'inline',
 }: ResumenCardsProps) {
   const allZero =
     metrics.length > 0 && metrics.every((m) => !m.value && !m.display);
@@ -158,8 +160,9 @@ export default function ResumenCards({
                       </Typography>
                     )}
                   </Typography>
-                  {m.detail && <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{m.detail}</Typography>}
+                  {m.detail && detailPlacement === 'inline' && <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{m.detail}</Typography>}
                   </Box>
+                  {m.detail && detailPlacement === 'below' && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: .5 }}>{m.detail}</Typography>}
                 </CardContent>
               </Card>
             );

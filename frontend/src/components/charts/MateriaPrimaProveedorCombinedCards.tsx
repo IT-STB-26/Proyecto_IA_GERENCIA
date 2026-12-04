@@ -1,3 +1,4 @@
+import type { WidgetSource } from '../../types/widgetSource';
 import { Dispatch, ReactNode, SetStateAction, useMemo, useState } from 'react';
 import { Alert, Box, Button, Card, CardContent, Checkbox, Divider, FormControlLabel, LinearProgress, Popover, Skeleton, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
@@ -7,16 +8,20 @@ import { formatValue } from '../../utils/format';
 import { categoryColor } from '../../utils/categoryColors';
 
 const WSO_A_ENTERO_FACTOR = 0.65;
-type ProviderRow = { proveedor: string; libras: number; porcentaje: number; total?: boolean };
+type ProviderRow = { proveedor: string; libras: number; porcentaje: number; total?: boolean; hoso?: number; costo?: number };
 
-export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, actions }: { hidden: Set<string>; setHidden: Dispatch<SetStateAction<Set<string>>>; actions?: ReactNode }) {
-  const { data, isLoading, isError, error } = useWidgetData('compra-mp-por-proveedor');
-  const { data: monthlyData } = useWidgetData('compra-mp-materia-prima');
+export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, actions, children, source, monthlySource }: { hidden: Set<string>; setHidden: Dispatch<SetStateAction<Set<string>>>; actions?: ReactNode; children?: ReactNode; source?: WidgetSource; monthlySource?: WidgetSource }) {
+  const sqlQuery = useWidgetData('compra-mp-por-proveedor', undefined, !source);
+  const { data, isLoading, isError, error } = source ?? sqlQuery;
+  const sqlMonthly = useWidgetData('compra-mp-materia-prima', undefined, !monthlySource);
+  const monthlyData = (monthlySource ?? sqlMonthly).data;
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const providers = useMemo<ProviderRow[]>(() => (data ?? []).map((row) => ({
     proveedor: String(row.proveedor ?? 'Sin proveedor'),
     libras: Number(row.libras ?? 0),
     porcentaje: 0,
+    ...(row.librasHoso !== undefined ? { hoso: Number(row.librasHoso) } : {}),
+    ...(row.costoUsd !== undefined ? { costo: Number(row.costoUsd) } : {}),
   })), [data]);
   const providerNames = useMemo(() => Array.from(new Set([
     ...providers.map((row) => row.proveedor),
@@ -27,9 +32,9 @@ export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, 
     const total = visible.reduce((sum, row) => sum + row.libras, 0);
     return [
       ...visible.map((row) => ({ ...row, porcentaje: total > 0 ? row.libras / total * 100 : 0 })),
-      ...(visible.length > 0 ? [{ proveedor: 'TOTAL', libras: total, porcentaje: 100, total: true }] : []),
+      ...(visible.length > 0 ? [{ proveedor: 'TOTAL', libras: source?.totals?.libras ?? total, porcentaje: 100, total: true, ...(source ? { hoso: source.totals?.hoso ?? visible.reduce((sum, row) => sum + (row.hoso ?? 0), 0), costo: source.totals?.costo ?? visible.reduce((sum, row) => sum + (row.costo ?? 0), 0) } : {}) }] : []),
     ];
-  }, [hidden, providers]);
+  }, [hidden, providers, source]);
 
   const toggleProvider = (provider: string) => {
     setHidden((current) => {
@@ -42,7 +47,7 @@ export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, 
 
   return <Card sx={{ flexShrink: 0 }}><CardContent sx={{ p: '14px !important' }}>
     <Stack direction={{ xs: 'column', lg: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', lg: 'center' }} spacing={1} mb={1}>
-      <Box sx={{ minWidth: 0 }}><Typography variant="subtitle2" fontWeight={800}>Materia Prima por Proveedor — WSO y Entero</Typography><Typography variant="caption" color="text.secondary">Rango de fechas seleccionado · Entero equivalente = WSO ÷ 0.65 · fuente: AV_MateriaPrima</Typography></Box>
+      <Box sx={{ minWidth: 0 }}><Typography variant="subtitle2" fontWeight={800}>Materia Prima por Proveedor — WSO y Entero</Typography><Typography variant="caption" color="text.secondary">{source ? 'Rango de fechas seleccionado · WSO, HOSO y costos de la API · precios por proveedor y talla' : 'Rango de fechas seleccionado · Entero equivalente = WSO ÷ 0.65 · fuente: AV_MateriaPrima'}</Typography></Box>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="stretch" sx={{ minWidth: 0, flexShrink: 0 }}>
         <ToggleButtonGroup size="small" sx={{ width: { xs: '100%', sm: 'auto' }, '& .MuiToggleButton-root': { width: { xs: '100%', sm: 'auto' }, minHeight: 44, px: 1.25, fontSize: 11, fontWeight: 700 } }}>
           <ToggleButton value="proveedores" selected={Boolean(anchorEl)} aria-label="Seleccionar proveedores" onClick={(event) => setAnchorEl(event.currentTarget)}>
@@ -76,7 +81,7 @@ export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, 
         </Stack>
       </Box>
     </Popover>
-    {isLoading ? <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }, gap: 1 }}>{[1,2,3].map((i)=><Skeleton key={i} variant="rounded" height={142}/>)}</Box>
+    {children !== undefined ? children : isLoading ? <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }, gap: 1 }}>{[1,2,3].map((i)=><Skeleton key={i} variant="rounded" height={142}/>)}</Box>
     : isError ? <Alert severity="error">Error al cargar proveedores: {error instanceof Error ? error.message : 'desconocido'}</Alert>
     : (data?.length ?? 0) === 0 ? <Alert severity="info">Sin materia prima registrada en el rango seleccionado.</Alert>
     : rows.length === 0 ? <Alert severity="info">Ningún proveedor seleccionado — marca al menos uno en “Proveedores”.</Alert>
@@ -85,8 +90,9 @@ export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, 
         <Typography title={row.proveedor} fontWeight={800} textAlign="center" noWrap sx={{px:1.25,py:.8,fontSize:12,borderBottom:1,borderColor:'divider',color:row.total?'primary.main':'text.primary'}}>{row.proveedor}</Typography>
         <Box sx={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))'}}>{[
           {label:'WSO',value:row.libras,unit:'lbs de materia prima'},
-          {label:'ENTERO',value:row.libras/WSO_A_ENTERO_FACTOR,unit:'lbs enteras (equiv.)'},
+          {label:'ENTERO',value:row.hoso ?? row.libras/WSO_A_ENTERO_FACTOR,unit:'lbs enteras (equiv.)'},
         ].map((metric,index)=><Box key={metric.label} sx={{p:1.1,textAlign:'center',borderLeft:index?1:0,borderColor:'divider',minWidth:0}}><Typography variant="caption" fontWeight={800} color="text.secondary">{metric.label}</Typography><Typography fontWeight={800} sx={{fontSize:{xs:20,xl:22},lineHeight:1.2}}>{formatValue(metric.value)}</Typography><Typography variant="caption" color="text.secondary" sx={{fontSize:10,lineHeight:1.15,display:'block'}}>{metric.unit}</Typography></Box>)}</Box>
+        {row.costo !== undefined && <Box sx={{ px: 1.25, py: .75, textAlign: 'center', borderTop: 1, borderColor: 'divider' }}><Typography variant="caption" color="text.secondary">Costo de compra</Typography><Typography fontWeight={800} color="primary.main">{formatValue(row.costo, 'currency')}</Typography></Box>}
         <Box sx={{px:1.25,pb:1}}><LinearProgress variant="determinate" value={Math.min(row.porcentaje,100)} sx={{height:4,borderRadius:2,bgcolor:`${color}20`,'& .MuiLinearProgress-bar':{bgcolor:color}}}/><Typography variant="caption" fontWeight={700} sx={{color,display:'block',textAlign:'center',mt:.35,fontSize:10.5}}>{row.total?'100% del total':`${row.porcentaje.toFixed(1)}% del total`}</Typography></Box>
       </Box>})}
     </Box>}

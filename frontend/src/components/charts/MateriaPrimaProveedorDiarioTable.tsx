@@ -1,3 +1,5 @@
+import type { WidgetSource } from '../../types/widgetSource';
+import type { ValueFormat } from '../../types';
 import { useMemo } from 'react';
 import dayjs from 'dayjs';
 import {
@@ -48,7 +50,7 @@ const TOTAL_SX = {
   borderTopColor: 'divider',
 } as const;
 
-export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, period = 'dia' }: { hiddenProviders: Set<string>; period?: Period }) {
+export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, period = 'dia', source, costMode = false, unit = 'HOSO', monthOrder = 'desc' }: { hiddenProviders: Set<string>; period?: Period; source?: WidgetSource; costMode?: boolean; unit?: 'WSO' | 'HOSO'; monthOrder?: 'asc' | 'desc' }) {
   const weeklyRange = useMemo(() => {
     const end = dayjs();
     const mondayOffset = (end.day() + 6) % 7;
@@ -65,10 +67,13 @@ export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, peri
       fechaFinal: end.format('YYYY-MM-DD'),
     };
   }, []);
-  const { data, isLoading, isError, error } = useWidgetData(
+  const sqlQuery = useWidgetData(
     'compra-mp-por-proveedor-dia',
     period === 'semana' ? weeklyRange : period === 'mes' ? monthlyRange : undefined,
+    !source,
   );
+  const { data, isLoading, isError, error } = source ?? sqlQuery;
+  const valueFormat: ValueFormat = costMode ? 'currency' : 'number';
   const rows = useMemo(
     () => ((data ?? []) as unknown as SourceRow[]).filter((row) => !hiddenProviders.has(row.proveedor)),
     [data, hiddenProviders],
@@ -101,11 +106,11 @@ export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, peri
     }
     return {
       proveedores,
-      periodos: Array.from(periodos.entries()).sort(([a], [b]) => b.localeCompare(a)),
+      periodos: Array.from(periodos.entries()).sort(([a], [b]) => period === 'mes' && monthOrder === 'asc' ? a.localeCompare(b) : b.localeCompare(a)),
       totalesProveedor,
       totalGeneral: rows.reduce((sum, row) => sum + Number(row.librasHoso), 0),
     };
-  }, [rows, period, weeklyRange.fechaFinal, monthlyRange.fechaFinal]);
+  }, [rows, period, monthOrder, weeklyRange.fechaFinal, monthlyRange.fechaFinal]);
 
   const isWeekly = period === 'semana';
   const isMonthly = period === 'mes';
@@ -114,9 +119,9 @@ export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, peri
   const periodNoun = isMonthly ? 'mes' : isWeekly ? 'semana' : 'día';
 
   return <Box sx={{ minWidth: 0, width: '100%' }}>
-    <Typography variant="subtitle2" fontWeight={800} sx={{ fontSize: 13, mb: 0.25 }}>Materia Prima por Proveedor — {periodLabel}</Typography>
+    <Typography variant="subtitle2" fontWeight={800} sx={{ fontSize: 13, mb: 0.25 }}>{costMode ? 'Costo de Materia Prima' : 'Materia Prima'} por Proveedor — {periodLabel}</Typography>
     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.9 }}>
-      {isMonthly ? 'Meses del año en curso (enero a la fecha)' : isWeekly ? 'Últimas 12 semanas (lunes a domingo)' : 'Fechas del rango seleccionado'} · valores en lbs HOSO (WSO ÷ 0.65)
+      {isMonthly ? 'Meses del año en curso (enero a la fecha)' : isWeekly ? 'Últimas 12 semanas (lunes a domingo)' : 'Fechas del rango seleccionado'} · {costMode ? 'costos en USD por proveedor y talla' : source ? `valores en lbs ${unit} de la API` : 'valores en lbs HOSO (WSO ÷ 0.65)'}
     </Typography>
     {isLoading && <Skeleton variant="rounded" height={260} />}
     {isError && <Alert severity="error" sx={{ py: 0.5 }}>Error al cargar el detalle {periodLabel.toLowerCase()}: {error instanceof Error ? error.message : 'desconocido'}</Alert>}
@@ -137,13 +142,13 @@ export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, peri
         <TableBody>
           {report.periodos.map(([fecha, valores]) => <TableRow key={fecha} hover>
             <TableCell sx={{ position: 'sticky', left: 0, zIndex: 1, bgcolor: 'background.paper', fontWeight: 700 }}>{isWeekly ? `${formatPeriodo(fecha)} → ${formatPeriodo(endOfIsoWeek(fecha))}` : formatPeriodo(fecha)}</TableCell>
-            {report.proveedores.map((proveedor) => <TableCell key={proveedor} align="right">{formatValue(valores.get(proveedor) ?? 0, 'number')}</TableCell>)}
-            <TableCell align="right" sx={{ fontWeight: 800 }}>{formatValue(Array.from(valores.values()).reduce((sum, value) => sum + value, 0), 'number')}</TableCell>
+            {report.proveedores.map((proveedor) => <TableCell key={proveedor} align="right">{formatValue(valores.get(proveedor) ?? 0, valueFormat)}</TableCell>)}
+            <TableCell align="right" sx={{ fontWeight: 800 }}>{formatValue(Array.from(valores.values()).reduce((sum, value) => sum + value, 0), valueFormat)}</TableCell>
           </TableRow>)}
           <TableRow>
             <TableCell sx={{ ...TOTAL_SX, bottom: isMonthly ? 34 : 0, left: 0, zIndex: 3 }}>Total proveedor</TableCell>
-            {report.proveedores.map((proveedor) => <TableCell key={proveedor} align="right" sx={{ ...TOTAL_SX, bottom: isMonthly ? 34 : 0 }}>{formatValue(report.totalesProveedor.get(proveedor) ?? 0, 'number')}</TableCell>)}
-            <TableCell align="right" sx={{ ...TOTAL_SX, bottom: isMonthly ? 34 : 0 }}>{formatValue(report.totalGeneral, 'number')}</TableCell>
+            {report.proveedores.map((proveedor) => <TableCell key={proveedor} align="right" sx={{ ...TOTAL_SX, bottom: isMonthly ? 34 : 0 }}>{formatValue(report.totalesProveedor.get(proveedor) ?? 0, valueFormat)}</TableCell>)}
+            <TableCell align="right" sx={{ ...TOTAL_SX, bottom: isMonthly ? 34 : 0 }}>{formatValue(report.totalGeneral, valueFormat)}</TableCell>
           </TableRow>
           {isMonthly && <TableRow sx={{ height: 34 }}>
             <TableCell title="Participación sobre el total de los meses mostrados y los proveedores seleccionados" sx={{ ...TOTAL_SX, left: 0, zIndex: 3, color: 'primary.main' }}>% recibido</TableCell>
