@@ -5,8 +5,8 @@ const service=require('../dist/services/compra-mp-gerencia.service');
 const {env}=require('../dist/config/env');
 const {closeRedis}=require('../dist/config/redis');
 after(closeRedis);
-const row={mes:'2026-11',proveedor_id:'p-1',proveedor:'Proveedor',gramaje:'Pequeño',talla:'41/50',codigos:2,lbs_wso:65,lbs_hoso:100,monto_usd:202.5,lbs_hoso_sin_precio:25,precio_promedio_usd_lb_hoso:2.7,lbs_hoso_precio_compromiso:50,lbs_hoso_precio_factura:25};
-const monthly={generado:'2026-12-04T10:00:00Z',cantidad:1,totales:{lbs_wso:65,lbs_hoso:100,monto_usd:202.5,lbs_hoso_sin_precio:25},filas:[row]};
+const row={mes:'2026-11',proveedor_id:'p-1',proveedor:'Proveedor',gramaje:'Pequeño',talla:'41/50',codigos:2,lbs_wso:65,lbs_hoso:100,monto_usd:202.5,lbs_wso_sin_precio:25,precio_promedio_usd_lb_wso:2.7,lbs_wso_precio_compromiso:50,lbs_wso_precio_factura:25};
+const monthly={generado:'2026-12-04T10:00:00Z',cantidad:1,totales:{lbs_wso:65,lbs_hoso:100,monto_usd:202.5,lbs_wso_sin_precio:25},filas:[row]};
 const commitment={id:1,proveedor_id:'p-1',proveedor:'Proveedor',periodo:'2026 - 2027',fecha_inicio:'2026-01-01',fecha_fin:'2027-01-01',
  tamanos:[{gramaje:'Pequeño',lbs_acordadas:90,lbs_entregadas_wso:65,lbs_entregadas_hoso:100,lbs_pendientes:-10,cumplimiento_pct:111.11,monto_entregado_usd:202.5}],
  tallas:[{gramaje:'Pequeño',talla:'41/50',lbs_acordadas:null,precio_usd:2.7,monto_acordado_usd:null,lbs_entregadas_wso:65,lbs_entregadas_hoso:100,monto_entregado_usd:202.5,lbs_pendientes:null,ultima_entrega:'2026-11-30'}]};
@@ -19,9 +19,9 @@ test('Filtros: mes por defecto, fechas estrictas, proveedor y talla solo donde a
 test('Compras conserva montos, precios ponderados y libras sin precio enviados por origen',()=>{
  const data=service.normalizeCompraMpMonthly(monthly);
  assert.deepEqual(data.totales,monthly.totales);assert.deepEqual(data.filas[0],row);
- assert.equal(service.normalizeCompraMpMonthly({...monthly,filas:[{...row,precio_promedio_usd_lb_hoso:null}]}).filas[0].precio_promedio_usd_lb_hoso,null);
+ assert.equal(service.normalizeCompraMpMonthly({...monthly,filas:[{...row,precio_promedio_usd_lb_wso:null}]}).filas[0].precio_promedio_usd_lb_wso,null);
  for(const payload of [{},null,[],{...monthly,filas:[{...row,monto_usd:'202.5'}]},{...monthly,filas:[{...row,mes:'2026-13'}]}]) assert.throws(()=>service.normalizeCompraMpMonthly(payload),error=>error.statusCode===502);
- assert.equal(service.normalizeCompraMpMonthly({...monthly,filas:[],totales:{lbs_wso:0,lbs_hoso:0,monto_usd:0,lbs_hoso_sin_precio:0}}).cantidad,0);
+ assert.equal(service.normalizeCompraMpMonthly({...monthly,filas:[],totales:{lbs_wso:0,lbs_hoso:0,monto_usd:0,lbs_wso_sin_precio:0}}).cantidad,0);
 });
 test('Compromisos conserva null por talla, negativos por sobreentrega y cumplimiento mayor a 100',()=>{
  const data=service.normalizeCompraMpCommitments({vista:'pedido',compromisos:[commitment]});

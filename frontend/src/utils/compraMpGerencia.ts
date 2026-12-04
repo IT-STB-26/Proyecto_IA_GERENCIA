@@ -4,7 +4,7 @@ export function compraMpProviders(rows: CompraMpMonthlyRow[]) {
   for (const row of rows) {
     const item = groups.get(row.proveedor_id) ?? { id: row.proveedor_id, proveedor: row.proveedor, wso: 0, hoso: 0, monto: 0, sinPrecio: 0 };
     item.wso += Math.round(row.lbs_wso * 100); item.hoso += Math.round(row.lbs_hoso * 100);
-    item.monto += Math.round(row.monto_usd * 100); item.sinPrecio += Math.round(row.lbs_hoso_sin_precio * 100);
+    item.monto += Math.round(row.monto_usd * 100); item.sinPrecio += Math.round(row.lbs_wso_sin_precio * 100);
     groups.set(item.id, item);
   }
   return [...groups.values()].map(row => ({ ...row, wso: row.wso / 100, hoso: row.hoso / 100, monto: row.monto / 100, sinPrecio: row.sinPrecio / 100 })).sort((a, b) => a.proveedor.localeCompare(b.proveedor, 'es'));
@@ -33,7 +33,7 @@ export function visibleCompraMpTotals(data: import('../types/compraMpGerencia').
   if (!data) return null;
   const visible = data.filas.filter(row => !hidden.has(row.proveedor));
   if (visible.length === data.filas.length) return data.totales;
-  const result = { lbs_wso: 0, lbs_hoso: 0, monto_usd: 0, lbs_hoso_sin_precio: 0 };
+  const result = { lbs_wso: 0, lbs_hoso: 0, monto_usd: 0, lbs_wso_sin_precio: 0 };
   for (const row of visible) for (const key of Object.keys(result) as (keyof typeof result)[]) result[key] += Math.round(row[key] * 100);
   for (const key of Object.keys(result) as (keyof typeof result)[]) result[key] /= 100;
   return result;

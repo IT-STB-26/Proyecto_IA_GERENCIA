@@ -24,7 +24,7 @@ import type { DataRow } from '../types';
 const message = (error: unknown) => isAxiosError(error) && typeof error.response?.data?.error === 'string' ? error.response.data.error : 'No se pudo consultar la API de compra de materia prima.';
 function useApi<T>(report: string, params: Record<string, string>, userId: string, enabled: boolean) {
   const load = async (refresh = false, signal?: AbortSignal) => (await apiClient.get<T>(`/dashboard/compra-mp-gerencia/${report}`, { params: { ...params, ...(refresh ? { refresh: true } : {}) }, signal })).data;
-  return useQuery({ queryKey: ['compra-mp-gerencia-v2', userId, report, params], queryFn: ({ signal }) => load(false, signal), meta: manualRefreshMeta(() => load(true)), enabled, staleTime: 5 * 60_000, refetchInterval: enabled ? 5 * 60_000 : false, refetchOnWindowFocus: false, retry: false });
+  return useQuery({ queryKey: ['compra-mp-gerencia-api-wso-v5', userId, report, params], queryFn: ({ signal }) => load(false, signal), meta: manualRefreshMeta(() => load(true)), enabled, staleTime: 5 * 60_000, refetchInterval: enabled ? 5 * 60_000 : false, refetchOnWindowFocus: false, retry: false });
 }
 function source(query: { isPending: boolean; isError: boolean; error: unknown; dataUpdatedAt: number }, data: DataRow[] | undefined): WidgetSource {
   return { data, isLoading: query.isPending, isError: query.isError, error: query.error ? new Error(message(query.error)) : null, dataUpdatedAt: query.dataUpdatedAt };
@@ -83,7 +83,7 @@ export default function CompraMpGerenciaPage({ userId }: { userId: string }) {
         {activeView === 'talla' && <MateriaPrimaTallaTable title={costMode ? 'Costos de Materia Prima por Talla' : 'Materia Prima por Talla'} icon={<Inventory2OutlinedIcon color="primary" sx={{ fontSize: 16 }} />} subtitle={costMode ? 'Costos USD por proveedor y talla' : `Libras ${metric === 'wso' ? 'WSO' : 'HOSO'} por proveedor y talla`} hiddenProviders={hidden} source={source(range, tallaRows)} valueFormat={costMode ? 'currency' : 'number'} />}
       </Stack> : undefined}
     </MateriaPrimaProveedorCombinedCards>
-    {!!totals.range?.lbs_hoso_sin_precio && <Alert severity="warning">{formatValue(totals.range.lbs_hoso_sin_precio, 'decimal')} lb HOSO no tienen precio. Están incluidas en las libras, pero no en el costo.</Alert>}
+    {!!totals.range?.lbs_wso_sin_precio && <Alert severity="warning">{formatValue(totals.range.lbs_wso_sin_precio, 'decimal')} lb WSO no tienen precio. Están incluidas en las libras, pero no en el costo.</Alert>}
     <Typography variant="caption" color="text.secondary">Los montos y precios se conservan como los entrega la API. La suma por días, tallas o proveedores puede diferir por centavos debido al redondeo de origen.</Typography>
     </>}
   </Stack>;

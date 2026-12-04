@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compraMpProviders, compraMpChartRows } from '../src/utils/compraMpGerencia';
 import type { CompraMpMonthlyRow } from '../src/types/compraMpGerencia';
-const row: CompraMpMonthlyRow = { mes: '2026-11', proveedor_id: 'A', proveedor: 'Proveedor A', gramaje: 'Pequeño', talla: '41/50', codigos: 1, lbs_wso: 65, lbs_hoso: 100, monto_usd: 202.5, lbs_hoso_sin_precio: 25, precio_promedio_usd_lb_hoso: 2.7, lbs_hoso_precio_compromiso: 50, lbs_hoso_precio_factura: 25 };
+const row: CompraMpMonthlyRow = { mes: '2026-11', proveedor_id: 'A', proveedor: 'Proveedor A', gramaje: 'Pequeño', talla: '41/50', codigos: 1, lbs_wso: 65, lbs_hoso: 100, monto_usd: 202.5, lbs_wso_sin_precio: 25, precio_promedio_usd_lb_wso: 2.7, lbs_wso_precio_compromiso: 50, lbs_wso_precio_factura: 25 };
 test('Agrupa por identidad de proveedor conservando WSO/HOSO y montos sin convertirlos', () => {
   const rows = [row, { ...row, talla: '51/60' }, { ...row, proveedor_id: 'B', proveedor: 'Proveedor B' }];
   const result = compraMpProviders(rows);assert.equal(result.length, 2);
@@ -24,7 +24,7 @@ test('Resumen respeta semanas lunes-domingo y promedio de las semanas tocadas po
   assert.equal(compraMpBusinessPeriods('2026-12-31').monthWeeks,5);
 });
 test('Ocultar proveedores filtra costos y HOSO; sin exclusiones conserva el total preciso de origen', () => {
-  const source={generado:null,fetchedAt:'2026-12-04T00:00:00Z',cantidad:2,totales:{lbs_wso:130,lbs_hoso:200,monto_usd:405.01,lbs_hoso_sin_precio:50},filas:[row,{...row,proveedor:'Proveedor B',proveedor_id:'B'}]};
+  const source={generado:null,fetchedAt:'2026-12-04T00:00:00Z',cantidad:2,totales:{lbs_wso:130,lbs_hoso:200,monto_usd:405.01,lbs_wso_sin_precio:50},filas:[row,{...row,proveedor:'Proveedor B',proveedor_id:'B'}]};
   assert.equal(visibleCompraMpTotals(source,new Set())?.monto_usd,405.01);
   assert.equal(visibleCompraMpTotals(source,new Set(['Proveedor B']))?.monto_usd,202.5);
   assert.equal(visibleCompraMpTotals(source,new Set(['Proveedor A','Proveedor B']))?.lbs_hoso,0);

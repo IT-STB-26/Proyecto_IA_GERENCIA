@@ -37,7 +37,7 @@ function date(value: unknown): string {
 }
 function optionalDate(value: unknown) { return value === null ? null : date(value); }
 function totals(raw: Record<string, unknown>) {
-  return { lbs_wso: num(raw.lbs_wso), lbs_hoso: num(raw.lbs_hoso), monto_usd: num(raw.monto_usd), lbs_hoso_sin_precio: num(raw.lbs_hoso_sin_precio) };
+  return { lbs_wso: num(raw.lbs_wso), lbs_hoso: num(raw.lbs_hoso), monto_usd: num(raw.monto_usd), lbs_wso_sin_precio: num(raw.lbs_wso_sin_precio) };
 }
 function metadata(raw: Record<string, unknown>) {
   return { generado: typeof raw.generado === 'string' && Number.isFinite(Date.parse(raw.generado)) ? raw.generado : null, fetchedAt: new Date().toISOString() };
@@ -48,7 +48,7 @@ export function normalizeCompraMpMonthly(payload: unknown): CompraMpMonthly {
     const row = object(value); const mes = text(row.mes);
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) throw invalid();
     return { mes, proveedor_id: text(row.proveedor_id), proveedor: text(row.proveedor), gramaje: text(row.gramaje), talla: text(row.talla), codigos: integer(row.codigos),
-      ...totals(row), precio_promedio_usd_lb_hoso: optionalNum(row.precio_promedio_usd_lb_hoso), lbs_hoso_precio_compromiso: num(row.lbs_hoso_precio_compromiso), lbs_hoso_precio_factura: num(row.lbs_hoso_precio_factura) };
+      ...totals(row), precio_promedio_usd_lb_wso: optionalNum(row.precio_promedio_usd_lb_wso), lbs_wso_precio_compromiso: num(row.lbs_wso_precio_compromiso), lbs_wso_precio_factura: num(row.lbs_wso_precio_factura) };
   });
   return { ...metadata(body), cantidad: filas.length, filas, totales: totals(object(body.totales)) };
 }
@@ -86,7 +86,7 @@ export function normalizeCompraMpPrices(payload: unknown): CompraMpPrices {
 const parsers = { mensual: normalizeCompraMpMonthly, compromisos: normalizeCompraMpCommitments, precios: normalizeCompraMpPrices };
 export async function getCompraMpGerencia(report: CompraMpReport, filters: CompraMpFilters, refresh = false) {
   if (!env.API_KEY_GERENCIA_AI) throw new ApiError(503, 'La conexión de compra de materia prima gerencial no está configurada.');
-  return withTtlCache(JSON.stringify(['compra-mp-gerencia:v1', env.COMPRA_MP_API_URL, report, filters]), 60_000, async () => {
+  return withTtlCache(JSON.stringify(['compra-mp-gerencia:api-wso-v3', env.COMPRA_MP_API_URL, report, filters]), 60_000, async () => {
     let payload: unknown;
     try {
       const response = await axios.get<unknown>(`${env.COMPRA_MP_API_URL.replace(/\/$/, '')}/${report}`, {
@@ -135,7 +135,7 @@ export async function getCompraMpPeriods(period: 'dia' | 'semana' | 'mes', filte
         const fecha = period === 'mes' ? row.mes : range.key;
         const key = JSON.stringify([fecha, row.proveedor_id]);
         const entry = grouped.get(key) ?? { fecha, proveedor: row.proveedor, proveedor_id: row.proveedor_id, librasWso: 0, librasHoso: 0, costoUsd: 0, sinPrecio: 0 };
-        entry.librasWso += Math.round(row.lbs_wso * 100); entry.librasHoso += Math.round(row.lbs_hoso * 100); entry.costoUsd += Math.round(row.monto_usd * 100); entry.sinPrecio += Math.round(row.lbs_hoso_sin_precio * 100);
+        entry.librasWso += Math.round(row.lbs_wso * 100); entry.librasHoso += Math.round(row.lbs_hoso * 100); entry.costoUsd += Math.round(row.monto_usd * 100); entry.sinPrecio += Math.round(row.lbs_wso_sin_precio * 100);
         grouped.set(key, entry);
       }
       results[index] = [...grouped.values()].map(row => ({ ...row, librasWso: row.librasWso / 100, librasHoso: row.librasHoso / 100, costoUsd: row.costoUsd / 100, sinPrecio: row.sinPrecio / 100 }));

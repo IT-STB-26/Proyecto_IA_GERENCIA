@@ -1,8 +1,8 @@
 export interface CompraMpFilters { desde: string; hasta: string; proveedor_id?: string; talla?: string; vista?: 'pedido' | 'fecha' }
-export interface CompraMpTotals { lbs_wso: number; lbs_hoso: number; monto_usd: number; lbs_hoso_sin_precio: number }
+export interface CompraMpTotals { lbs_wso: number; lbs_hoso: number; monto_usd: number; lbs_wso_sin_precio: number }
 export interface CompraMpMonthlyRow extends CompraMpTotals {
   mes: string; proveedor_id: string; proveedor: string; gramaje: string; talla: string; codigos: number;
-  precio_promedio_usd_lb_hoso: number | null; lbs_hoso_precio_compromiso: number; lbs_hoso_precio_factura: number;
+  precio_promedio_usd_lb_wso: number | null; lbs_wso_precio_compromiso: number; lbs_wso_precio_factura: number;
 }
 export interface CompraMpMonthly { generado: string | null; fetchedAt: string; cantidad: number; totales: CompraMpTotals; filas: CompraMpMonthlyRow[] }
 export interface CommitmentSize {

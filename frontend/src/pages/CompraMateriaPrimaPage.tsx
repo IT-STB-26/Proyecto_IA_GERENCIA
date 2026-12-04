@@ -74,34 +74,32 @@ export default function CompraMateriaPrimaPage({ userId }: { userId: string }) {
 
       <MateriaPrimaProveedorCombinedCards hidden={hiddenProveedores} setHidden={setHiddenProveedores} actions={[
           <ToggleButton key="dia" value="dia" selected={periodReport === 'dia'} aria-label="Ver reporte diario"
-            onClick={() => setPeriodReport((value) => value === 'dia' ? null : 'dia')}>
+            onClick={() => { setShowDetalle(false); setPeriodReport((value) => value === 'dia' ? null : 'dia'); }}>
             <CalendarMonthOutlinedIcon sx={{ fontSize: 14, mr: 0.5 }} />Diario
           </ToggleButton>
           ,<ToggleButton key="semana" value="semana" selected={periodReport === 'semana'} aria-label="Ver reporte semanal"
-            onClick={() => setPeriodReport((value) => value === 'semana' ? null : 'semana')}>
+            onClick={() => { setShowDetalle(false); setPeriodReport((value) => value === 'semana' ? null : 'semana'); }}>
             <CalendarMonthOutlinedIcon sx={{ fontSize: 14, mr: 0.5 }} />Semanal
           </ToggleButton>
           ,<ToggleButton key="mes" value="mes" selected={periodReport === 'mes'} aria-label="Ver reporte mensual"
-            onClick={() => setPeriodReport((value) => value === 'mes' ? null : 'mes')}>
+            onClick={() => { setShowDetalle(false); setPeriodReport((value) => value === 'mes' ? null : 'mes'); }}>
             <CalendarMonthOutlinedIcon sx={{ fontSize: 14, mr: 0.5 }} />Mensual
           </ToggleButton>
-          ,<ToggleButton key="detalle" value="detalle" selected={showDetalle} aria-label="Ver detalle por talla" onClick={() => setShowDetalle((value) => !value)}>
+          ,<ToggleButton key="detalle" value="detalle" selected={showDetalle} aria-label="Ver detalle por talla" onClick={() => { setPeriodReport(null); setShowDetalle((value) => !value); }}>
             {showDetalle ? <VisibilityOffOutlinedIcon sx={{ fontSize: 14, mr: 0.5 }} /> : <VisibilityOutlinedIcon sx={{ fontSize: 14, mr: 0.5 }} />}
             Detalle
           </ToggleButton>
-      ]} />
-
-      {periodReport && <MateriaPrimaProveedorDiarioTable hiddenProviders={hiddenProveedores} period={periodReport} />}
-
-      {showDetalle && (
-        <MateriaPrimaTallaTable
-          title="Detalle de Materia Prima por Talla"
-          subtitle="Libras por proveedor y talla · rango de fechas del filtro · fuente: AV_MateriaPrima"
-          icon={<Inventory2OutlinedIcon color="primary" sx={{ fontSize: 16 }} />}
-          emptyText="Sin materia prima registrada en el rango seleccionado."
-          hiddenProviders={hiddenProveedores}
-        />
-      )}
+      ]}>
+        {periodReport ? <MateriaPrimaProveedorDiarioTable hiddenProviders={hiddenProveedores} period={periodReport} /> : showDetalle ? (
+          <MateriaPrimaTallaTable
+            title="Detalle de Materia Prima por Talla"
+            subtitle="Libras por proveedor y talla · rango de fechas del filtro · fuente: AV_MateriaPrima"
+            icon={<Inventory2OutlinedIcon color="primary" sx={{ fontSize: 16 }} />}
+            emptyText="Sin materia prima registrada en el rango seleccionado."
+            hiddenProviders={hiddenProveedores}
+          />
+        ) : undefined}
+      </MateriaPrimaProveedorCombinedCards>
 
       <Box sx={{ height: TABLE_H, flexShrink: 0 }}>
         <MateriaPrimaProveedorWidget hidden={hiddenProveedores} height={TABLE_H} />
