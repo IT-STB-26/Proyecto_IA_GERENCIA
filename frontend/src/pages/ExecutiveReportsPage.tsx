@@ -6,9 +6,6 @@ import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import CategoryOutlinedIcon from '@mui/icons-material/CategoryOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
-import ReplayOutlinedIcon from '@mui/icons-material/ReplayOutlined';
-import AutorenewOutlinedIcon from '@mui/icons-material/AutorenewOutlined';
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
@@ -86,12 +83,6 @@ export default function ExecutiveReportsPage({ userId }: { userId: string }) {
       ...(view === 'proceso-cliente' ? { tipoCliente: row.tipoCliente } : {}),
     });
   };
-  const summaries = [
-    { key: 'librasTotales' as const, label: 'Libras totales', description: 'Producción del período', color: '#164a8b', background: '#edf3fb', icon: <Inventory2OutlinedIcon /> },
-    { key: 'reempaque' as const, label: 'Reempaque', description: 'Libras reempacadas', color: '#b47718', background: '#fff7e9', icon: <ReplayOutlinedIcon /> },
-    { key: 'reproceso' as const, label: 'Reproceso', description: 'Libras reprocesadas', color: '#7860ab', background: '#f4effb', icon: <AutorenewOutlinedIcon /> },
-    { key: 'librasFinales' as const, label: 'Libras finales', description: 'Total menos reempaque y reproceso', color: '#0f766e', background: '#eaf7f3', icon: <CheckCircleOutlineIcon /> },
-  ];
   const viewTitle = { proceso: 'Producción por proceso', 'proceso-cliente': 'Producción por proceso y tipo de cliente', clientes: 'Producción por cliente' }[view];
   const errorMessage = isAxiosError(query.error) && typeof query.error.response?.data?.error === 'string'
     ? query.error.response.data.error : 'No se pudieron cargar los reportes. Intenta actualizar nuevamente.';
@@ -108,16 +99,6 @@ export default function ExecutiveReportsPage({ userId }: { userId: string }) {
     {dateError && <Alert severity="warning">{dateError}</Alert>}
     {query.isError && <Alert severity="error">{errorMessage}</Alert>}
     {refreshError && <Alert severity="error">{refreshError}</Alert>}
-    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' }, gap: { xs: 1, sm: 1.5 } }}>
-      {summaries.map(summary => <Paper key={summary.key} variant="outlined" sx={{ p: { xs: 1.5, sm: 2.25 }, borderRadius: 2.5, borderColor: summary.key === 'librasFinales' ? '#b7ded4' : 'divider', bgcolor: summary.key === 'librasFinales' ? '#f4fbf8' : 'background.paper', boxShadow: '0 3px 12px rgba(20,45,80,.025)' }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" gap={.5}>
-          <Typography sx={{ fontSize: { xs: 11, sm: 13 }, fontWeight: 700, color: 'text.secondary' }}>{summary.label}</Typography>
-          <Box sx={{ display: 'grid', placeItems: 'center', width: { xs: 28, sm: 34 }, height: { xs: 28, sm: 34 }, borderRadius: 1.5, bgcolor: summary.background, color: summary.color, '& svg': { fontSize: { xs: 17, sm: 20 } } }}>{summary.icon}</Box>
-        </Stack>
-        {query.isPending && !dateError ? <Skeleton width="80%" height={44} /> : <Typography sx={{ mt: 1.25, fontWeight: 800, fontSize: { xs: 'clamp(17px, 4.6vw, 25px)', sm: 28 }, letterSpacing: -.7, lineHeight: 1.25, color: summary.color, fontVariantNumeric: 'tabular-nums' }}>{data && !dateError ? number(data.totals[summary.key]) : '—'}<Box component="span" sx={{ ml: .5, fontSize: 11, fontWeight: 600, letterSpacing: 0 }}>lb</Box></Typography>}
-        <Typography sx={{ mt: .75, color: 'text.secondary', fontSize: 11, lineHeight: 1.4 }}>{summary.description}</Typography>
-      </Paper>)}
-    </Box>
     <Paper variant="outlined" sx={{ overflow: 'hidden', borderRadius: 3, boxShadow: '0 4px 20px rgba(20,45,80,.03)' }}>
       <Box sx={{ px: { xs: 1, sm: 2 }, pt: 1.5, pb: 1.5, borderBottom: 1, borderColor: 'divider' }}>
         <Tabs value={view} onChange={(_, value: View) => setView(value)} variant="scrollable" scrollButtons="auto" aria-label="Reportes ejecutivos" sx={{ minHeight: 42, '& .MuiTabs-indicator': { display: 'none' }, '& .MuiTabs-flexContainer': { gap: .75 }, '& .MuiTab-root': { minHeight: 42, borderRadius: 1.75, textTransform: 'none', fontSize: 12, fontWeight: 700, color: 'text.secondary', px: 2, '&.Mui-selected': { bgcolor: '#eaf1fa', color: 'primary.main' } } }}>
