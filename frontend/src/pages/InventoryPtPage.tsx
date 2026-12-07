@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert, Autocomplete, Box, Button, ButtonBase, Checkbox, CircularProgress, IconButton, Paper, Stack, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
@@ -14,7 +14,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../api/client';
 import { convertKilograms, WeightUnit } from '../utils/weightUnits';
 import { ageFromDays, inventoryAge, sortStyles, todayInHonduras } from '../utils/inventoryAge';
-import { PT_CATEGORIES, PT_CATEGORY_LABELS, PtCategory } from '../utils/ptCategories';
+import { PT_CATEGORIES, PT_CATEGORY_COLORS, PT_CATEGORY_LABELS, PtCategory } from '../utils/ptCategories';
 import PtClientCategoriesDialog from '../components/PtClientCategoriesDialog';
 import PtStyleOrderDialog from '../components/PtStyleOrderDialog';
 
@@ -41,8 +41,9 @@ const averageDays = (age: AgeAverage) => age.weight > 0 ? Math.round(age.weighte
 const BORDER = { borderRight: '1px solid', borderRightColor: 'divider', borderBottom: '1px solid', borderBottomColor: 'divider' } as const;
 const HEADER_SX = { fontWeight: 800, bgcolor: '#f1f5f9', whiteSpace: 'nowrap', ...BORDER } as const;
 const TOTAL_ROW_SX = { position: 'sticky', bottom: 0, zIndex: 3, '& td': { bgcolor: 'primary.main', color: 'primary.contrastText', fontWeight: 800 } } as const;
-const CLIENT_W = 260;
-const AGE_W = 130;
+const STYLE_W = 170;
+/** Alto fijo de la primera fila del encabezado del detalle, para fijar la segunda debajo. */
+const HEAD_ROW_H = 58;
 
 function readUnit(userId: string): WeightUnit {
   try { return localStorage.getItem(`${UNIT_KEY}:${userId}`) === 'kg' ? 'kg' : 'lbs'; } catch { return 'lbs'; }
@@ -181,10 +182,11 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: `repeat(${cards.length}, minmax(0, 1fr))` }, gap: 1 }}>
         {cards.map(card => {
           const active = detail === card.id;
+          const color = card.id === 'todos' ? null : PT_CATEGORY_COLORS[card.id];
           return <ButtonBase key={card.id} onClick={() => openDetail(card.id)} disabled={!inventoryQuery.data} aria-pressed={active} aria-label={`${active ? 'Volver al resumen' : 'Ver detalle'} de ${card.label}`}
-            sx={{ display: 'block', textAlign: 'left', borderRadius: 1.5, border: '1px solid', borderColor: active ? 'primary.main' : 'divider', bgcolor: active ? 'rgba(22, 74, 139, 0.07)' : card.id === 'todos' ? '#f8fafc' : 'background.paper',
-              boxShadow: active ? '0 0 0 1px' : 'none', color: active ? 'primary.main' : 'inherit', px: 1.5, py: 1.1, transition: 'border-color .15s, background-color .15s', '&:hover': { borderColor: 'primary.main' } }}>
-            <Typography variant="caption" fontWeight={800} color={active ? 'primary.main' : 'text.secondary'} sx={{ textTransform: 'uppercase', letterSpacing: .3 }}>{card.label}</Typography>
+            sx={{ display: 'block', textAlign: 'left', borderRadius: 1.5, border: '1px solid', borderLeft: '5px solid', borderColor: color?.border ?? 'divider', borderLeftColor: color?.border ?? 'primary.light', bgcolor: color?.bg ?? '#f8fafc',
+              boxShadow: active ? `0 0 0 2px ${color?.text ?? '#164a8b'}` : 'none', px: 1.5, py: 1.1, transition: 'box-shadow .15s, filter .15s', '&:hover': { filter: 'brightness(0.97)' } }}>
+            <Typography variant="caption" fontWeight={800} sx={{ color: color?.text ?? 'text.secondary', textTransform: 'uppercase', letterSpacing: .3 }}>{card.label}{active ? ' · viendo detalle' : ''}</Typography>
             <Typography variant="h6" fontWeight={800} color="text.primary" sx={{ lineHeight: 1.3 }}>{inventoryQuery.isLoading ? '—' : formatNumber(card.value)} <Typography component="span" variant="caption" color="text.secondary">{unitLabel}</Typography></Typography>
             <Typography variant="caption" color="text.secondary">{card.clients} {card.clients === 1 ? 'cliente' : 'clientes'}</Typography>
           </ButtonBase>;
@@ -216,14 +218,14 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
               <TableHead><TableRow>
                 <TableCell align="center" sx={{ ...HEADER_SX, width: 48 }}>#</TableCell>
                 <TableCell sx={{ ...HEADER_SX, minWidth: 160 }}>Estilo</TableCell>
-                {summary.buckets.map(bucket => <TableCell key={bucket} align="right" sx={{ ...HEADER_SX, minWidth: 140 }}>{bucketLabel(bucket)}</TableCell>)}
+                {summary.buckets.map(bucket => <TableCell key={bucket} align="right" sx={{ ...HEADER_SX, minWidth: 140, bgcolor: PT_CATEGORY_COLORS[bucket].bg, color: PT_CATEGORY_COLORS[bucket].text, borderTop: `3px solid ${PT_CATEGORY_COLORS[bucket].border}` }}>{bucketLabel(bucket)}</TableCell>)}
                 <TableCell align="right" sx={{ ...HEADER_SX, minWidth: 140 }}>Total</TableCell>
               </TableRow></TableHead>
               <TableBody>
                 {summary.rows.map((row, index) => <TableRow key={row.estilo} hover>
                   <TableCell align="center" sx={{ color: 'text.secondary' }}>{index + 1}</TableCell>
                   <TableCell sx={{ fontWeight: 700 }}>{row.estilo}</TableCell>
-                  {summary.buckets.map(bucket => <TableCell key={bucket} align="right">{cell(row.values.get(bucket))}</TableCell>)}
+                  {summary.buckets.map(bucket => <TableCell key={bucket} align="right" sx={{ bgcolor: PT_CATEGORY_COLORS[bucket].soft }}>{cell(row.values.get(bucket))}</TableCell>)}
                   <TableCell align="right" sx={{ fontWeight: 800 }}>{cell(row.total)}</TableCell>
                 </TableRow>)}
                 <TableRow sx={TOTAL_ROW_SX}>
@@ -234,41 +236,61 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
               </TableBody>
             </Table>)
           : report.clientGroups.length === 0 ? <Stack sx={{ minHeight: 280 }} alignItems="center" justifyContent="center" spacing={1} color="text.secondary"><Inventory2OutlinedIcon sx={{ fontSize: 42 }} /><Typography>{`No hay clientes con inventario en ${detailLabel(detail)}.`}</Typography></Stack>
-          : <Table stickyHeader size="small" sx={{ borderCollapse: 'separate', borderSpacing: 0, '& td': BORDER }}>
-            <TableHead><TableRow>
-              <TableCell sx={{ ...HEADER_SX, position: 'sticky', left: 0, zIndex: 4, minWidth: CLIENT_W, maxWidth: CLIENT_W }}>Nombre cliente</TableCell>
-              <TableCell sx={{ ...HEADER_SX, position: 'sticky', left: CLIENT_W, zIndex: 4, minWidth: AGE_W }}>Antigüedad</TableCell>
-              {report.estilos.map(estilo => <TableCell key={estilo} align="right" sx={{ ...HEADER_SX, minWidth: 110 }}>{estilo}</TableCell>)}
-              <TableCell align="right" sx={{ ...HEADER_SX, minWidth: 120 }}>Gran total</TableCell>
-            </TableRow></TableHead>
+          : <Table size="small" sx={{ borderCollapse: 'separate', borderSpacing: 0, '& td, & th': BORDER }}>
+            {/* Detalle transpuesto: estilos en filas; clientes y su antigüedad en columnas. */}
+            <TableHead>
+              <TableRow>
+                <TableCell sx={{ ...HEADER_SX, position: 'sticky', top: 0, left: 0, zIndex: 5, minWidth: STYLE_W, height: HEAD_ROW_H, boxSizing: 'border-box' }}>Nombre cliente</TableCell>
+                {report.clientGroups.map(group => {
+                  const isCollapsed = collapsed.has(group.cliente);
+                  const color = PT_CATEGORY_COLORS[bucketOf(group.cliente)];
+                  return <TableCell key={group.cliente} colSpan={isCollapsed ? 1 : group.ages.length + 1}
+                    sx={{ ...HEADER_SX, position: 'sticky', top: 0, zIndex: 3, height: HEAD_ROW_H, boxSizing: 'border-box', bgcolor: color.bg, borderTop: `3px solid ${color.border}`, verticalAlign: 'top', whiteSpace: 'nowrap', minWidth: 150 }}>
+                    <Stack direction="row" alignItems="flex-start" spacing={.25}>
+                      <IconButton size="small" sx={{ p: 0, mt: '-1px' }} aria-label={isCollapsed ? `Expandir ${group.cliente}` : `Contraer ${group.cliente}`} onClick={() => toggleClient(group.cliente)}>{isCollapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}</IconButton>
+                      <Box component="span">{group.cliente}{detail === 'todos' && <Typography component="span" variant="caption" sx={{ display: 'block', fontWeight: 600, color: color.text }}>{bucketLabel(bucketOf(group.cliente))}</Typography>}</Box>
+                    </Stack>
+                  </TableCell>;
+                })}
+                <TableCell align="right" rowSpan={2} sx={{ ...HEADER_SX, position: 'sticky', top: 0, zIndex: 3, minWidth: 130, verticalAlign: 'bottom' }}>Gran total<Typography component="span" variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 700 }}>{averageLabel(report.totalAge)}</Typography></TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell sx={{ ...HEADER_SX, position: 'sticky', top: HEAD_ROW_H, left: 0, zIndex: 5 }}>Estilo \ Antigüedad</TableCell>
+                {report.clientGroups.flatMap(group => {
+                  const color = PT_CATEGORY_COLORS[bucketOf(group.cliente)];
+                  const sx = { ...HEADER_SX, position: 'sticky', top: HEAD_ROW_H, zIndex: 3 } as const;
+                  const total = <TableCell key={`${group.cliente}-total`} align="right" sx={{ ...sx, bgcolor: color.bg, minWidth: 120 }}>
+                    {collapsed.has(group.cliente) ? ageCell(group.age) : <>Total<Typography component="span" variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 700 }}>{ageCell(group.age)}</Typography></>}
+                  </TableCell>;
+                  return collapsed.has(group.cliente) ? [total] : [
+                    ...group.ages.map(age => <TableCell key={`${group.cliente}-${age.label}`} align="right" sx={{ ...sx, bgcolor: color.soft, fontWeight: 700, minWidth: 100 }}>{age.label}</TableCell>),
+                    total,
+                  ];
+                })}
+              </TableRow>
+            </TableHead>
             <TableBody>
-              {report.clientGroups.map(group => {
-                const isCollapsed = collapsed.has(group.cliente);
-                const clientCell = (rowSpan: number) => <TableCell rowSpan={rowSpan} sx={{ position: 'sticky', left: 0, zIndex: 1, bgcolor: 'background.paper', verticalAlign: 'top', fontWeight: 700, minWidth: CLIENT_W, maxWidth: CLIENT_W }}>
-                  <Stack direction="row" alignItems="flex-start" spacing={.25}>
-                    <IconButton size="small" sx={{ p: 0, mt: '-1px' }} aria-label={isCollapsed ? `Expandir ${group.cliente}` : `Contraer ${group.cliente}`} onClick={() => toggleClient(group.cliente)}>{isCollapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}</IconButton>
-                    <Box component="span">{group.cliente}{detail === 'todos' && <Typography component="span" variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 600 }}>{bucketLabel(bucketOf(group.cliente))}</Typography>}</Box>
-                  </Stack>
-                </TableCell>;
-                return <Fragment key={group.cliente}>
-                  {!isCollapsed && group.ages.map((age, index) => <TableRow key={age.label} hover>
-                    {index === 0 && clientCell(group.ages.length)}
-                    <TableCell sx={{ position: 'sticky', left: CLIENT_W, zIndex: 1, bgcolor: 'background.paper', whiteSpace: 'nowrap' }}>{age.label}</TableCell>
-                    {report.estilos.map(estilo => <TableCell key={estilo} align="right">{cell(age.values.get(estilo))}</TableCell>)}
-                    <TableCell align="right" sx={{ fontWeight: 700 }}>{cell(age.total)}</TableCell>
-                  </TableRow>)}
-                  <TableRow sx={{ bgcolor: 'rgba(22, 74, 139, 0.07)', '& td': { fontWeight: 800 } }}>
-                    {isCollapsed ? clientCell(1) : <TableCell sx={{ position: 'sticky', left: 0, zIndex: 1, bgcolor: '#eef2f8', minWidth: CLIENT_W, maxWidth: CLIENT_W }}>{group.cliente} Total</TableCell>}
-                    <TableCell sx={{ position: 'sticky', left: CLIENT_W, zIndex: 1, bgcolor: '#eef2f8', whiteSpace: 'nowrap' }}>{ageCell(group.age)}</TableCell>
-                    {report.estilos.map(estilo => <TableCell key={estilo} align="right">{cell(group.values.get(estilo))}</TableCell>)}
-                    <TableCell align="right">{cell(group.total)}</TableCell>
-                  </TableRow>
-                </Fragment>;
-              })}
+              {report.estilos.map(estilo => <TableRow key={estilo} hover>
+                <TableCell sx={{ position: 'sticky', left: 0, zIndex: 1, bgcolor: 'background.paper', fontWeight: 700, whiteSpace: 'nowrap' }}>{estilo}</TableCell>
+                {report.clientGroups.flatMap(group => {
+                  const color = PT_CATEGORY_COLORS[bucketOf(group.cliente)];
+                  const total = <TableCell key={`${group.cliente}-total`} align="right" sx={{ fontWeight: 800, bgcolor: color.soft }}>{cell(group.values.get(estilo))}</TableCell>;
+                  return collapsed.has(group.cliente) ? [total] : [
+                    ...group.ages.map(age => <TableCell key={`${group.cliente}-${age.label}`} align="right">{cell(age.values.get(estilo))}</TableCell>),
+                    total,
+                  ];
+                })}
+                <TableCell align="right" sx={{ fontWeight: 800 }}>{cell(report.totals.get(estilo))}</TableCell>
+              </TableRow>)}
               <TableRow sx={TOTAL_ROW_SX}>
-                <TableCell sx={{ position: 'sticky', left: 0, zIndex: 4 }}>Gran total</TableCell>
-                <TableCell sx={{ position: 'sticky', left: CLIENT_W, zIndex: 4, whiteSpace: 'nowrap' }}>{ageCell(report.totalAge)}</TableCell>
-                {report.estilos.map(estilo => <TableCell key={estilo} align="right">{cell(report.totals.get(estilo))}</TableCell>)}
+                <TableCell sx={{ position: 'sticky', left: 0, zIndex: 4 }}>Total</TableCell>
+                {report.clientGroups.flatMap(group => {
+                  const total = <TableCell key={`${group.cliente}-total`} align="right">{cell(group.total)}</TableCell>;
+                  return collapsed.has(group.cliente) ? [total] : [
+                    ...group.ages.map(age => <TableCell key={`${group.cliente}-${age.label}`} align="right">{cell(age.total)}</TableCell>),
+                    total,
+                  ];
+                })}
                 <TableCell align="right">{cell(report.grandTotal)}</TableCell>
               </TableRow>
             </TableBody>
