@@ -608,7 +608,7 @@ export async function getExportacionesTrazabilidad(fecha: string, contenedor: st
     finca: pickString(row, 'Finca'), laguna: pickString(row, 'Laguna'),
     fechaProduccion: pickString(row, 'FechaProduccion').slice(0, 10),
     codigoProduccion: pickString(row, 'CodigoProduccion'), master: pickNumber(row, 'Master'),
-    libras: pickNumber(row, 'Libras'), color: pickString(row, 'Color'),
+    libras: pickNumber(row, 'Libras'), color: pickString(row, 'Color'), loteBandejas: pickString(row, 'LoteBandejas'),
   }));
 }
 

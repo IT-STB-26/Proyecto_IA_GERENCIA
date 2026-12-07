@@ -71,7 +71,7 @@ export async function buildTrazabilidadExcel(rows: DataRow[], uk: boolean): Prom
       record.item, record.finca, record.laguna,
       record.fechaProduccion ? new Date(`${record.fechaProduccion}T00:00:00Z`) : null,
       record.codigoProduccion, Number(record.master ?? 0), pounds, kilograms,
-      lot || null, uk ? record.color : null,
+      lot || null, uk ? record.color : (String(record.loteBandejas ?? '').trim() || null),
     ]);
     row.height = 23;
     row.eachCell({ includeEmpty: true }, (cell, col) => {

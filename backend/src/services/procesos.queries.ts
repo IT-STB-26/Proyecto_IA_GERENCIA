@@ -596,6 +596,8 @@ SELECT
   i.Item AS Item, i.CodigoItem AS CodigoItem, ${EXPORT_TRACE_FARM_SQL} AS Finca, ${EXPORT_TRACE_POND_SQL} AS Laguna,
   CAST(DATEADD(MINUTE, -359, s.Created) AS date) AS FechaProduccion,
   op.OrdenProduccion AS CodigoProduccion,
+  -- Lote de bandejas registrado en la OP de packing plant (OrdenesProduccion.LoteBandejas).
+  NULLIF(LTRIM(RTRIM(op.LoteBandejas)), '') AS LoteBandejas,
   COUNT(DISTINCT m.IdMaster) AS Master,
   SUM(CAST(i.PesoLibras AS decimal(18,4))) AS Libras,
   c.NombreColor AS Color
@@ -613,7 +615,7 @@ WHERE e.FechaCarga = @Fecha AND e.NumeroContenedor = @Contenedor
 GROUP BY e.ReferenciaEnvio, e.NumeroContenedor, op.NoOrdenCompra,
   ${exportClientSql('lr')},
   i.Item, i.CodigoItem, ${EXPORT_TRACE_FARM_SQL}, ${EXPORT_TRACE_POND_SQL}, CAST(DATEADD(MINUTE, -359, s.Created) AS date),
-  op.OrdenProduccion, c.NombreColor
+  op.OrdenProduccion, NULLIF(LTRIM(RTRIM(op.LoteBandejas)), ''), c.NombreColor
 ORDER BY i.Item, ${EXPORT_TRACE_FARM_SQL}, ${EXPORT_TRACE_POND_SQL}, FechaProduccion, op.OrdenProduccion
 `;
 
