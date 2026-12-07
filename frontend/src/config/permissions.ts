@@ -18,6 +18,7 @@ export const PERMISOS = [
   'exportaciones',
   'inventario',
   'inventario_pt',
+  'categorizar_clientes_pt',
   'cargas',
   'ordenes_compra',
   'inventario_fresco',
@@ -48,7 +49,8 @@ export const PERMISO_LABELS: Record<Permiso, string> = {
   ordenar_clientes_iqf: 'Ordenar clientes de IQF para todos',
   exportaciones: 'Exportaciones',
   inventario: 'Inventario Exportaciones',
-  inventario_pt: 'Inventario PT',
+  inventario_pt: 'Inventario',
+  categorizar_clientes_pt: 'Categorizar clientes de Inventario',
   cargas: 'Cargas',
   ordenes_compra: 'Órdenes de Compra',
   inventario_fresco: 'Inventario Fresco',
@@ -71,3 +73,37 @@ export function tienePermiso(
   if (!user) return false;
   return user.esAdministrador || user.permisos.includes(permiso);
 }
+
+/** Permiso de una página y los permisos internos que solo tienen sentido dentro de ella. */
+export interface PermisoPagina { permiso: Permiso; internos?: { permiso: Permiso; label: string }[] }
+export interface PermisoArea { id: string; label: string; paginas: PermisoPagina[] }
+
+/**
+ * Organización de permisos en Usuarios, por área (igual que el menú lateral).
+ * Cada permiso de PERMISOS debe aparecer exactamente una vez.
+ */
+export const PERMISO_AREAS: PermisoArea[] = [
+  { id: 'resumen', label: 'Resumen gerencial', paginas: [
+    { permiso: 'reportes_ejecutivos' }, { permiso: 'resumen_procesos' }, { permiso: 'personal' },
+    { permiso: 'rankings' }, { permiso: 'rendimientos' }, { permiso: 'power_bi' },
+  ] },
+  { id: 'produccion', label: 'Producción', paginas: [
+    { permiso: 'compra_materia_prima' }, { permiso: 'compra_mp_gerencia' }, { permiso: 'recepcion' }, { permiso: 'inventario_fresco' },
+    { permiso: 'descabezado' },
+    { permiso: 'clasificado', internos: [{ permiso: 'ordenar_tallas_clasificado', label: 'Ordenar tallas' }] },
+    { permiso: 'pelado', internos: [{ permiso: 'definir_meta_pelado', label: 'Definir metas diaria y mensual' }] },
+    { permiso: 'iqf', internos: [{ permiso: 'ordenar_clientes_iqf', label: 'Ordenar clientes para todos' }] },
+  ] },
+  { id: 'exportaciones', label: 'Exportaciones', paginas: [
+    { permiso: 'inventario' },
+    { permiso: 'inventario_pt', internos: [{ permiso: 'categorizar_clientes_pt', label: 'Categorizar clientes' }] },
+    { permiso: 'ordenes_compra' }, { permiso: 'cargas' }, { permiso: 'exportaciones' },
+  ] },
+  { id: 'administracion', label: 'Administración', paginas: [{ permiso: 'prestamos' }, { permiso: 'usuarios' }] },
+  { id: 'herramientas', label: 'Herramientas', paginas: [{ permiso: 'asistente_ia' }, { permiso: 'detalles_desarrollador' }] },
+];
+
+/** Página a la que pertenece cada permiso interno. */
+export const PERMISO_PADRE: Partial<Record<Permiso, Permiso>> = Object.fromEntries(
+  PERMISO_AREAS.flatMap(area => area.paginas.flatMap(pagina => (pagina.internos ?? []).map(interno => [interno.permiso, pagina.permiso]))),
+);

@@ -5,39 +5,86 @@ import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import {
   Alert, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
-  DialogTitle, FormControlLabel, FormGroup, IconButton, InputAdornment, Paper, Stack, Switch, Table, TableBody,
+  DialogTitle, FormControlLabel, IconButton, InputAdornment, Paper, Stack, Switch, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography, useMediaQuery, useTheme,
 } from '@mui/material';
 import axios from 'axios';
 import { apiClient } from '../api/client';
 import { AuthUser, normalizeAuthUser } from '../types/auth';
-import { Permiso, PERMISOS, PERMISO_LABELS } from '../config/permissions';
+import { Permiso, PERMISOS, PERMISO_LABELS, PERMISO_AREAS, PERMISO_PADRE, type PermisoPagina } from '../config/permissions';
 
 const normalizeSearch = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+type PermisoVisible = { pagina: PermisoPagina; internos: NonNullable<PermisoPagina['internos']> };
 
 function PermisosCheckboxes({ value, onChange, disabled = false }: { value: Permiso[]; onChange: (permisos: Permiso[]) => void; disabled?: boolean }) {
   const [search, setSearch] = useState('');
   const needle = normalizeSearch(search);
-  const visiblePermissions = PERMISOS.filter(permission => !needle || normalizeSearch(PERMISO_LABELS[permission]).includes(needle));
+  const matches = (text: string) => !needle || normalizeSearch(text).includes(needle);
+  // Al buscar se conserva la página de un permiso interno para que se entienda a qué pertenece.
+  const areas = PERMISO_AREAS.map(area => ({
+    ...area,
+    visibles: area.paginas.flatMap<PermisoVisible>(pagina => {
+      const internos = pagina.internos ?? [];
+      if (matches(area.label) || matches(PERMISO_LABELS[pagina.permiso])) return [{ pagina, internos }];
+      const encontrados = internos.filter(interno => matches(interno.label) || matches(PERMISO_LABELS[interno.permiso]));
+      return encontrados.length ? [{ pagina, internos: encontrados }] : [];
+    }),
+  })).filter(area => area.visibles.length);
+  const permisosDe = (visibles: PermisoVisible[]) => visibles.flatMap(({ pagina, internos }) => [pagina.permiso, ...internos.map(interno => interno.permiso)]);
+  const visiblePermissions = areas.flatMap(area => permisosDe(area.visibles));
   const select = (permissions: Permiso[], checked: boolean) => {
     const next = new Set(value);
-    permissions.forEach(permission => checked ? next.add(permission) : next.delete(permission));
+    for (const permission of permissions) {
+      if (checked) {
+        next.add(permission);
+        const padre = PERMISO_PADRE[permission];
+        if (padre) next.add(padre);
+      } else {
+        next.delete(permission);
+        // Sin la página, sus permisos internos no sirven.
+        for (const [interno, padre] of Object.entries(PERMISO_PADRE)) if (padre === permission) next.delete(interno as Permiso);
+      }
+    }
     onChange(PERMISOS.filter(permission => next.has(permission)));
   };
+  const rowSx = (checked: boolean) => ({ m: 0, px: 0.5, py: 0.25, borderRadius: 1, bgcolor: checked ? 'rgba(25,118,210,.045)' : undefined, '&:hover': { bgcolor: 'action.hover' } });
   return <Stack spacing={1.5}>
     <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} flexWrap="wrap">
-      <Box><Typography fontWeight={800}>Accesos del usuario</Typography><Typography variant="caption" color="text.secondary">Selecciona los módulos a los que tendrá acceso.</Typography></Box>
+      <Box><Typography fontWeight={800}>Accesos del usuario</Typography><Typography variant="caption" color="text.secondary">Selecciona las páginas por área. Los permisos internos aparecen debajo de su página y requieren tenerla.</Typography></Box>
       <Chip size="small" color="primary" variant="outlined" label={`${value.length} de ${PERMISOS.length} asignados`} />
     </Stack>
-    <TextField size="small" fullWidth label="Buscar permiso" placeholder="Ej. Cargas, Pelado, Productividad…" value={search} disabled={disabled} onChange={event => setSearch(event.target.value)} InputProps={{ startAdornment: <InputAdornment position="start"><SearchOutlinedIcon fontSize="small" /></InputAdornment> }} />
+    <TextField size="small" fullWidth label="Buscar permiso" placeholder="Ej. Cargas, Pelado, Exportaciones…" value={search} disabled={disabled} onChange={event => setSearch(event.target.value)} InputProps={{ startAdornment: <InputAdornment position="start"><SearchOutlinedIcon fontSize="small" /></InputAdornment> }} />
     <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
       <Button size="small" disabled={disabled || !visiblePermissions.some(permission => !value.includes(permission))} onClick={() => select(visiblePermissions, true)}>{needle ? 'Seleccionar resultados' : 'Seleccionar todos'}</Button>
       <Button size="small" color="inherit" disabled={disabled || !visiblePermissions.some(permission => value.includes(permission))} onClick={() => select(visiblePermissions, false)}>{needle ? 'Quitar resultados' : 'Quitar todos'}</Button>
       {needle && <Typography variant="caption" color="text.secondary">{visiblePermissions.length} resultados</Typography>}
     </Stack>
-    <FormGroup sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' }, gap: 0.75 }}>
-      {visiblePermissions.map(permission => <FormControlLabel key={permission} sx={{ m: 0, px: 0.5, py: 0.5, minHeight: 44, borderRadius: 1, bgcolor: value.includes(permission) ? 'rgba(25,118,210,.045)' : undefined, '&:hover': { bgcolor: 'action.hover' }, '& .MuiFormControlLabel-label': { fontSize: 13 } }} control={<Checkbox size="small" disabled={disabled} checked={value.includes(permission)} onChange={(_, checked) => select([permission], checked)} />} label={PERMISO_LABELS[permission]} />)}
-    </FormGroup>
+    <Stack spacing={1.25}>
+      {areas.map(area => {
+        const areaPermissions = permisosDe(area.visibles);
+        const assigned = areaPermissions.filter(permission => value.includes(permission)).length;
+        return <Paper key={area.id} variant="outlined" sx={{ overflow: 'hidden' }}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 1, py: 0.5, bgcolor: '#f1f5f9', borderBottom: 1, borderColor: 'divider' }}>
+            <FormControlLabel sx={{ m: 0, '& .MuiFormControlLabel-label': { fontWeight: 800, fontSize: 13 } }} label={area.label}
+              control={<Checkbox size="small" disabled={disabled} checked={assigned === areaPermissions.length} indeterminate={assigned > 0 && assigned < areaPermissions.length} onChange={(_, checked) => select(areaPermissions, checked)} inputProps={{ 'aria-label': `Todos los permisos de ${area.label}` }} />} />
+            <Typography variant="caption" color="text.secondary" fontWeight={700}>{assigned} de {areaPermissions.length}</Typography>
+          </Stack>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' }, gap: 0.5, p: 0.75 }}>
+            {area.visibles.map(({ pagina, internos }) => <Box key={pagina.permiso}>
+              <FormControlLabel sx={{ ...rowSx(value.includes(pagina.permiso)), display: 'flex', minHeight: 36, '& .MuiFormControlLabel-label': { fontSize: 13, fontWeight: internos.length ? 700 : 400 } }}
+                control={<Checkbox size="small" disabled={disabled} checked={value.includes(pagina.permiso)} onChange={(_, checked) => select([pagina.permiso], checked)} />} label={PERMISO_LABELS[pagina.permiso]} />
+              {internos.length > 0 && <Box sx={{ ml: 2.25, pl: 1, borderLeft: '2px solid', borderColor: 'divider' }}>
+                {internos.map(interno => <Tooltip key={interno.permiso} title={`Permiso interno de ${PERMISO_LABELS[pagina.permiso]}; al marcarlo también se asigna la página.`} placement="right">
+                  <FormControlLabel sx={{ ...rowSx(value.includes(interno.permiso)), display: 'flex', minHeight: 30, '& .MuiFormControlLabel-label': { fontSize: 12, color: 'text.secondary' } }}
+                    control={<Checkbox size="small" disabled={disabled} checked={value.includes(interno.permiso)} onChange={(_, checked) => select([interno.permiso], checked)} sx={{ p: 0.5 }} />} label={interno.label} />
+                </Tooltip>)}
+              </Box>}
+            </Box>)}
+          </Box>
+        </Paper>;
+      })}
+    </Stack>
     {!visiblePermissions.length && <Typography color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>No se encontraron permisos. <Button size="small" onClick={() => setSearch('')}>Limpiar búsqueda</Button></Typography>}
     {value.length === 0 && <Typography variant="caption" color="text.secondary">Sin permisos, el usuario no verá ninguna sección al ingresar.</Typography>}
   </Stack>;

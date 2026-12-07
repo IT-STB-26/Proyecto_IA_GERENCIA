@@ -1,4 +1,5 @@
-import { requireAnyPermission, requirePermission } from '../middleware/sessionAuth';
+import { requirePermission } from '../middleware/sessionAuth';
+import { getPtClientCategories, savePtClientCategories, PT_CLIENT_CATEGORIES, PtClientCategory } from '../services/shared-config.service';
 import { nextShippingCode } from '../utils/shippingCode';
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler';
@@ -46,9 +47,30 @@ function parsePreferences(value: unknown): InventoryPreferences | null {
     ...(input.filterVersion === 2 ? { filterVersion: 2 as const } : {}) };
 }
 
-// Inventario PT muestra la misma información con su propio permiso.
-router.get('/', requireAnyPermission('inventario', 'inventario_pt'), asyncHandler(async (_req, res) => {
+router.get('/', requirePermission('inventario'), asyncHandler(async (_req, res) => {
   res.json({ items: await getInventory() });
+}));
+
+// Inventario PT: mismas existencias, sin excluir producciones sin orden de compra.
+router.get('/pt', requirePermission('inventario_pt'), asyncHandler(async (_req, res) => {
+  const [items, categories] = await Promise.all([getInventory({ includeWithoutOrder: true }), getPtClientCategories()]);
+  res.json({ items, categories });
+}));
+
+router.put('/pt/categories', requirePermission('categorizar_clientes_pt'), asyncHandler(async (req, res) => {
+  const input = req.body?.categories;
+  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length > 5000) {
+    res.status(400).json({ error: 'Las categorías de clientes no son válidas.' }); return;
+  }
+  const categories: Record<string, PtClientCategory> = {};
+  for (const [client, category] of Object.entries(input)) {
+    if (!client.trim() || client.length > 500 || !(PT_CLIENT_CATEGORIES as readonly unknown[]).includes(category)) {
+      res.status(400).json({ error: 'Las categorías de clientes no son válidas.' }); return;
+    }
+    categories[client] = category as PtClientCategory;
+  }
+  await savePtClientCategories(categories);
+  res.json({ categories });
 }));
 
 router.get('/preferences', requirePermission('inventario'), asyncHandler(async (_req, res) => {

@@ -10,7 +10,7 @@ import { categoryColor } from '../../utils/categoryColors';
 const WSO_A_ENTERO_FACTOR = 0.65;
 type ProviderRow = { proveedor: string; libras: number; porcentaje: number; total?: boolean; hoso?: number; costo?: number };
 
-export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, actions, children, source, monthlySource }: { hidden: Set<string>; setHidden: Dispatch<SetStateAction<Set<string>>>; actions?: ReactNode; children?: ReactNode; source?: WidgetSource; monthlySource?: WidgetSource }) {
+export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, actions, extraActions, children, source, monthlySource }: { hidden: Set<string>; setHidden: Dispatch<SetStateAction<Set<string>>>; actions?: ReactNode; extraActions?: ReactNode; children?: ReactNode; source?: WidgetSource; monthlySource?: WidgetSource }) {
   const sqlQuery = useWidgetData('compra-mp-por-proveedor', undefined, !source);
   const { data, isLoading, isError, error } = source ?? sqlQuery;
   const sqlMonthly = useWidgetData('compra-mp-materia-prima', undefined, !monthlySource);
@@ -59,6 +59,7 @@ export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, 
             '& .MuiToggleButtonGroup-grouped': { m: 0, minWidth: 0, minHeight: 44, px: 1, py: 1, fontSize: 11, fontWeight: 700, lineHeight: 1.2, border: '1px solid', borderColor: 'divider', borderRadius: { xs: '6px !important', sm: 0 } } }}>
           {actions}
         </ToggleButtonGroup>}
+        {extraActions}
       </Stack>
     </Stack>
     <Popover open={Boolean(anchorEl)} anchorEl={anchorEl} onClose={() => setAnchorEl(null)}

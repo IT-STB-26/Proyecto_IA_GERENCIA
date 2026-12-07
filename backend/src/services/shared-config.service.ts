@@ -91,3 +91,34 @@ async function savePeelingGoal(key: string, goal: number): Promise<void> {
       WHEN NOT MATCHED THEN INSERT (clave, valor) VALUES (@key, @value);
     `);
 }
+
+export const PT_CLIENT_CATEGORIES = ['exportacion', 'terceros', 'rechazo'] as const;
+export type PtClientCategory = (typeof PT_CLIENT_CATEGORIES)[number];
+const PT_CLIENT_CATEGORIES_KEY = 'inventario-pt.categorias-clientes';
+
+/** Categoría de cada cliente en Inventario PT (cliente → exportacion | terceros | rechazo). */
+export async function getPtClientCategories(): Promise<Record<string, PtClientCategory>> {
+  const result = await (await getAuthPool()).request()
+    .input('key', sql.NVarChar(80), PT_CLIENT_CATEGORIES_KEY)
+    .query<{ valor: string }>('SELECT valor FROM dbo.dashboard_configuracion_compartida WHERE clave = @key');
+  const value: unknown = result.recordset[0]?.valor ? JSON.parse(result.recordset[0].valor) : {};
+  const categories: Record<string, PtClientCategory> = {};
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    for (const [client, category] of Object.entries(value)) {
+      if ((PT_CLIENT_CATEGORIES as readonly unknown[]).includes(category)) categories[client] = category as PtClientCategory;
+    }
+  }
+  return categories;
+}
+
+export async function savePtClientCategories(categories: Record<string, PtClientCategory>): Promise<void> {
+  await (await getAuthPool()).request()
+    .input('key', sql.NVarChar(80), PT_CLIENT_CATEGORIES_KEY)
+    .input('value', sql.NVarChar(sql.MAX), JSON.stringify(categories))
+    .query(`
+      MERGE dbo.dashboard_configuracion_compartida WITH (HOLDLOCK) AS target
+      USING (SELECT @key AS clave) AS source ON target.clave = source.clave
+      WHEN MATCHED THEN UPDATE SET valor = @value, actualizado_en = SYSUTCDATETIME()
+      WHEN NOT MATCHED THEN INSERT (clave, valor) VALUES (@key, @value);
+    `);
+}

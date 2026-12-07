@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Box, Button, LinearProgress, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Alert, Button, LinearProgress, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
@@ -72,13 +72,10 @@ export default function CompraMpGerenciaPage({ userId }: { userId: string }) {
     {!dateError && <>
     <MateriaPrimaProveedorCombinedCards hidden={hidden} setHidden={setHidden} source={{ ...source(range, providers), ...(totals.range ? { totals: { libras: totals.range.lbs_wso, hoso: totals.range.lbs_hoso, costo: totals.range.monto_usd } } : {}) }} monthlySource={source(annual, annualRows)} actions={[
       ...(['dia', 'semana', 'mes', 'talla'] as const).map((view, i) => <ToggleButton key={view} value={view} selected={activeView === view} aria-label={`Ver reporte ${['diario', 'semanal', 'mensual', 'por talla'][i]}`} onClick={() => setActiveView(current => current === view ? null : view)}>{view === 'talla' ? <Inventory2OutlinedIcon sx={{ fontSize: 14, mr: .5 }} /> : <CalendarMonthOutlinedIcon sx={{ fontSize: 14, mr: .5 }} />}{['Diario', 'Semanal', 'Mensual', 'Por talla'][i]}</ToggleButton>),
-    ]}>
+    ]} extraActions={activeView && <ToggleButtonGroup exclusive size="small" value={metric} onChange={(_, value: ReportMetric | null) => { if (value) setMetrics(current => ({ ...current, [activeView]: value })); }} aria-label={`Unidad del reporte ${activeView}`} sx={{ ml: { sm: 1 }, '& .MuiToggleButton-root': { textTransform: 'none', fontWeight: 700, fontSize: 11, minHeight: 44, px: 1.25, whiteSpace: 'nowrap' } }}>
+      <ToggleButton value="wso">Libras WSO</ToggleButton><ToggleButton value="hoso">Libras HOSO</ToggleButton><ToggleButton value="costos">Ver costos</ToggleButton>
+    </ToggleButtonGroup>}>
       {activeView ? <Stack spacing={1.25}>
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <ToggleButtonGroup exclusive size="small" value={metric} onChange={(_, value: ReportMetric | null) => { if (value) setMetrics(current => ({ ...current, [activeView]: value })); }} aria-label={`Unidad del reporte ${activeView}`} sx={{ '& .MuiToggleButton-root': { textTransform: 'none', fontWeight: 700, fontSize: 11 } }}>
-            <ToggleButton value="wso">Libras WSO</ToggleButton><ToggleButton value="hoso">Libras HOSO</ToggleButton><ToggleButton value="costos">Ver costos</ToggleButton>
-          </ToggleButtonGroup>
-        </Box>
         {periodReport && <MateriaPrimaProveedorDiarioTable hiddenProviders={hidden} period={periodReport} monthOrder="asc" showWeekNumber unit={metric === 'wso' ? 'WSO' : 'HOSO'} costMode={costMode} source={source(detail, detail.data?.rows.map(row => ({ ...row, librasHoso: metric === 'wso' ? row.librasWso : metric === 'hoso' ? row.librasHoso : row.costoUsd })))} />}
         {activeView === 'talla' && <MateriaPrimaTallaTable title={costMode ? 'Costos de Materia Prima por Talla' : 'Materia Prima por Talla'} icon={<Inventory2OutlinedIcon color="primary" sx={{ fontSize: 16 }} />} subtitle={costMode ? 'Costos USD por proveedor y talla' : `Libras ${metric === 'wso' ? 'WSO' : 'HOSO'} por proveedor y talla`} hiddenProviders={hidden} source={source(range, tallaRows)} valueFormat={costMode ? 'currency' : 'number'} />}
       </Stack> : undefined}

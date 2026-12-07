@@ -4,6 +4,8 @@ const express=require('express');
 const inventory=require('../dist/services/inventory.service');
 const preloads=require('../dist/services/preload.service');
 inventory.getInventory=async()=>[];
+const sharedConfig=require('../dist/services/shared-config.service');
+sharedConfig.getPtClientCategories=async()=>({});
 preloads.listPreloads=async()=>[];
 preloads.getLatestClientPreload=async client=>client==='Cliente' ? {notes:'EMB-0099'} : client==='Sin número' ? {notes:'EMBARQUE'} : null;
 const router=require('../dist/routes/inventory.routes').default;
@@ -31,7 +33,14 @@ test('Inventario PT y Cargas tienen permisos independientes en la API',async()=>
   assert.equal((await fetch(`${base}/preloads/next-shipping-code?client=${encodeURIComponent('Sin número')}`,{headers:{permissions:'cargas'}})).status,422);
   assert.equal((await fetch(`${base}/preloads/next-shipping-code`,{headers:{permissions:'cargas'}})).status,400);
   for(const method of ['GET','PUT']) assert.equal((await fetch(`${base}/preferences`,{method,headers:{permissions:'cargas'}})).status,403);
-  for(const [permissions,status] of [['inventario_pt',200],['inventario_pt,cargas',200]]) assert.equal((await fetch(base,{headers:{permissions}})).status,status,`stock: ${permissions}`);
+  for(const [permissions,exports,pt] of [['inventario_pt',403,200],['inventario',200,403],['inventario,inventario_pt',200,200]]) {
+   assert.equal((await fetch(base,{headers:{permissions}})).status,exports,`exportaciones: ${permissions}`);
+   assert.equal((await fetch(`${base}/pt`,{headers:{permissions}})).status,pt,`pt: ${permissions}`);
+  }
+  const put=(permissions,categories)=>fetch(`${base}/pt/categories`,{method:'PUT',headers:{permissions,'content-type':'application/json'},body:JSON.stringify({categories})});
+  for(const permissions of ['inventario_pt','inventario','']) assert.equal((await put(permissions,{Cliente:'exportacion'})).status,403,`categorías: ${permissions}`);
+  assert.equal((await put('categorizar_clientes_pt',{Cliente:'otra'})).status,400);
+  assert.equal((await put('categorizar_clientes_pt',[])).status,400);
   for(const method of ['GET','PUT']) assert.equal((await fetch(`${base}/preferences`,{method,headers:{permissions:'inventario_pt'}})).status,403);
   for(const [method,path] of [['GET','/preloads'],['POST','/preloads/1/refresh']]) assert.equal((await fetch(base+path,{method,headers:{permissions:'inventario_pt'}})).status,403,`${method} ${path}`);
   assert.equal((await fetch(base,{headers:{admin:'true'}})).status,200);

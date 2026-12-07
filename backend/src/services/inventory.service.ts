@@ -26,7 +26,8 @@ export interface InventoryItem {
   parcial?: boolean;
 }
 
-export async function getInventory(): Promise<InventoryItem[]> {
+/** `includeWithoutOrder` conserva también las producciones sin orden de compra (Inventario PT). */
+export async function getInventory({ includeWithoutOrder = false }: { includeWithoutOrder?: boolean } = {}): Promise<InventoryItem[]> {
   // La orden puede destinar producto de un lote genérico a otro cliente.
   // Resolver cliente y principal desde el mismo destino evita ocultar existencias.
   const rows = await runQuery(`
@@ -130,5 +131,5 @@ export async function getInventory(): Promise<InventoryItem[]> {
     codigoProduccion: pickString(row, 'CodigoProduccion'),
     pesoKilos: pickNumber(row, 'PesoKilos'),
     cantidadSerial: pickNumber(row, 'CantidadSerial'),
-  })).filter(hasPurchaseOrder);
+  })).filter(item => includeWithoutOrder || hasPurchaseOrder(item));
 }

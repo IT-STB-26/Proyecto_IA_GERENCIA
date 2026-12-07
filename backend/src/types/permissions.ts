@@ -18,6 +18,7 @@ export const PERMISOS = [
   'exportaciones',
   'inventario',
   'inventario_pt',
+  'categorizar_clientes_pt',
   'cargas',
   'ordenes_compra',
   'inventario_fresco',

@@ -194,7 +194,7 @@ export default function App() {
         ) : view === 'inventory' ? (
           <InventoryPage canRequestLoad={tienePermiso(user, 'cargas')} userId={user.id} onPreload={() => { setCurrentView('carga'); persistView('carga'); }} />
         ) : view === 'inventario-pt' ? (
-          <InventoryPtPage userId={user.id} />
+          <InventoryPtPage userId={user.id} canCategorize={tienePermiso(user, 'categorizar_clientes_pt')} />
         ) : view === 'carga' ? (
           <PreloadPage canViewInventory={tienePermiso(user, 'inventario')} userId={user.id} onInventory={() => { setCurrentView('inventory'); persistView('inventory'); }} />
         ) : view === 'ordenes-compra' ? (

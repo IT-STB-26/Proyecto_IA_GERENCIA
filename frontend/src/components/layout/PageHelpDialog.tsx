@@ -118,13 +118,14 @@ const PAGE_HELP: Record<DashboardView, PageHelp> = {
     sections: [{ title: 'Asignación por antigüedad', body: 'Se propone primero la producción más antigua dentro de los filtros originales. La cantidad se solicita en seriales enteros. Los pesos parciales se estiman proporcionalmente.' }, { title: 'Editar carga', body: 'Editar carga permite reemplazar seriales entre producciones del mismo ítem y cliente, buscar otras órdenes y completar con las más antiguas. En Agregar más ítems escribe nombre, código, talla, marca o empaque, selecciona una coincidencia, indica los seriales y pulsa Agregar ítem. Los nuevos ítems son del mismo cliente; puedes ajustar sus producciones o quitarlos antes de guardar. Al reducir una producción se marca No completar para evitar reponerla automáticamente. Guarda el motivo del cambio y consulta los cambios anteriores en la misma ventana.' }, { title: 'Historial y faltantes', body: 'Filtra las cargas por fecha de creación y oculta el historial con la flecha. Descargar PDF conserva el diseño gris, las celdas combinadas y los subtotales de la tabla. Se guardan los solicitados, asignados y faltantes en gerencia, sin reservar o descontar inventario. Distintas cargas pueden incluir las mismas existencias.' }],
   },
   'inventario-pt': {
-    title: 'Inventario PT',
+    title: 'Inventario',
     purpose: 'Resume el producto disponible por cliente y antigüedad, con un estilo por columna.',
     sections: [
       { title: 'Antigüedad', body: 'Se calcula desde la fecha de producción hasta hoy: semanas durante el primer mes (1 a 4 semanas), luego meses (1 a 11) y después años. Las filas más antiguas aparecen primero.' },
       { title: 'Cantidades y totales', body: 'Las celdas muestran el peso en kilos o libras según el selector. Cada cliente tiene su fila Total y la columna Gran total suma todos los estilos. Puedes contraer cada cliente con la flecha o filtrar por nombre de cliente.' },
+      { title: 'Categorías', body: 'Usa los botones de categoría para ver solo los clientes de Exportación, Terceros o Rechazo. Quien tenga el permiso Categorizar clientes de Inventario puede asignar la categoría de cada cliente con el botón Categorizar clientes; el cambio aplica para todos los usuarios.' },
     ],
-    dataNote: 'Usa la misma consulta de Inventario Exportaciones, sin sus filtros guardados.',
+    dataNote: 'Muestra todos los clientes, incluidas las producciones sin orden de compra. Es independiente de Inventario Exportaciones: sus filtros y exclusiones no se aplican aquí.',
   },
   inventory: {
     title: 'Inventario Exportaciones',

@@ -53,18 +53,6 @@ export function requirePermission(permiso: Permiso) {
   };
 }
 
-/** Permite el acceso con cualquiera de los permisos indicados (para datos compartidos entre vistas). */
-export function requireAnyPermission(...permisos: Permiso[]) {
-  return (_req: Request, res: Response, next: NextFunction): void => {
-    const user = res.locals.authUser as AuthUser | undefined;
-    if (!user?.esAdministrador && !permisos.some(permiso => user?.permisos.includes(permiso))) {
-      res.status(403).json({ error: 'No tienes permiso para acceder a esta sección.' });
-      return;
-    }
-    next();
-  };
-}
-
 export function changedPasswordAuth(_req: Request, res: Response, next: NextFunction): void {
   const user = res.locals.authUser as AuthUser | undefined;
   if (user?.debeCambiarPassword) {
