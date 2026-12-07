@@ -31,6 +31,9 @@ test('Inventario PT y Cargas tienen permisos independientes en la API',async()=>
   assert.equal((await fetch(`${base}/preloads/next-shipping-code?client=${encodeURIComponent('Sin número')}`,{headers:{permissions:'cargas'}})).status,422);
   assert.equal((await fetch(`${base}/preloads/next-shipping-code`,{headers:{permissions:'cargas'}})).status,400);
   for(const method of ['GET','PUT']) assert.equal((await fetch(`${base}/preferences`,{method,headers:{permissions:'cargas'}})).status,403);
+  for(const [permissions,status] of [['inventario_pt',200],['inventario_pt,cargas',200]]) assert.equal((await fetch(base,{headers:{permissions}})).status,status,`stock: ${permissions}`);
+  for(const method of ['GET','PUT']) assert.equal((await fetch(`${base}/preferences`,{method,headers:{permissions:'inventario_pt'}})).status,403);
+  for(const [method,path] of [['GET','/preloads'],['POST','/preloads/1/refresh']]) assert.equal((await fetch(base+path,{method,headers:{permissions:'inventario_pt'}})).status,403,`${method} ${path}`);
   assert.equal((await fetch(base,{headers:{admin:'true'}})).status,200);
   assert.equal((await fetch(`${base}/preloads`,{headers:{admin:'true'}})).status,200);
  }finally{await new Promise(resolve=>server.close(resolve));}

@@ -17,6 +17,7 @@ export const PERMISOS = [
   'ordenar_clientes_iqf',
   'exportaciones',
   'inventario',
+  'inventario_pt',
   'cargas',
   'ordenes_compra',
   'inventario_fresco',

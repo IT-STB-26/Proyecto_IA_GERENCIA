@@ -118,7 +118,7 @@ const NAVIGATION_GROUPS: NavigationGroup[] = [
   ] },
   { id: 'inventario', label: 'Exportaciones', icon: <LocalShippingOutlinedIcon fontSize="small" />, items: [
     { view: 'inventory', label: 'Inventario Exportaciones', permission: 'inventario', icon: <Inventory2OutlinedIcon fontSize="small" /> },
-    { view: 'inventario-pt', label: 'Inventario PT', permission: 'inventario', icon: <Inventory2OutlinedIcon fontSize="small" /> },
+    { view: 'inventario-pt', label: 'Inventario PT', permission: 'inventario_pt', icon: <Inventory2OutlinedIcon fontSize="small" /> },
     { view: 'ordenes-compra', label: 'Órdenes de Compra', permission: 'ordenes_compra', icon: <ShoppingCartOutlinedIcon fontSize="small" /> },
     { view: 'carga', label: 'Carga', permission: 'cargas', icon: <AssignmentOutlinedIcon fontSize="small" /> },
     { view: 'exportaciones', label: 'Exportaciones', permission: 'exportaciones', icon: <LocalShippingOutlinedIcon fontSize="small" /> },

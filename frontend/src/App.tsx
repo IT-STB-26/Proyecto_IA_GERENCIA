@@ -41,7 +41,7 @@ const PERMISO_POR_VISTA: Record<DashboardView, Permiso> = {
   exportaciones: 'exportaciones',
   users: 'usuarios',
   inventory: 'inventario',
-  'inventario-pt': 'inventario',
+  'inventario-pt': 'inventario_pt',
   carga: 'cargas',
   'ordenes-compra': 'ordenes_compra',
   'inventario-fresco': 'inventario_fresco',

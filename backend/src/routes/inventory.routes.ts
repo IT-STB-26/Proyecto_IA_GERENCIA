@@ -1,4 +1,4 @@
-import { requirePermission } from '../middleware/sessionAuth';
+import { requireAnyPermission, requirePermission } from '../middleware/sessionAuth';
 import { nextShippingCode } from '../utils/shippingCode';
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler';
@@ -46,7 +46,8 @@ function parsePreferences(value: unknown): InventoryPreferences | null {
     ...(input.filterVersion === 2 ? { filterVersion: 2 as const } : {}) };
 }
 
-router.get('/', requirePermission('inventario'), asyncHandler(async (_req, res) => {
+// Inventario PT muestra la misma información con su propio permiso.
+router.get('/', requireAnyPermission('inventario', 'inventario_pt'), asyncHandler(async (_req, res) => {
   res.json({ items: await getInventory() });
 }));
 
