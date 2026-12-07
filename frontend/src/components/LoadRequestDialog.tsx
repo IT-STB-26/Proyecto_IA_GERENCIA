@@ -96,7 +96,7 @@ export default function LoadRequestDialog({ items, filters, weightUnit, onClose,
       </Stack>
       {deduction && <Button disabled={saving} onClick={() => { setDeduction(null); setAdjustedItems(null); setQuantities({}); setError(''); }}>Restablecer inventario</Button>}
       {deduction && <Alert severity="success">Inventario mostrado descontando los seriales asignados de la carga #{deduction.id}. La rebaja también se aplica al calcular esta solicitud.</Alert>}
-      <Alert severity="info">Se usan las mismas existencias y filtros de Inventario PT, incluyendo todos los estados y solo producciones con orden. Si la cantidad no alcanza, se guarda la carga parcial con el faltante. No reserva ni descuenta inventario.</Alert>
+      <Alert severity="info">Se usan las mismas existencias y filtros de Inventario Exportaciones, incluyendo todos los estados y solo producciones con orden. Si la cantidad no alcanza, se guarda la carga parcial con el faltante. No reserva ni descuenta inventario.</Alert>
       {error && <Alert severity="error">{error}</Alert>}
       {!selectedClient ? <Alert severity="info">Selecciona un cliente para ver sus ítems disponibles.</Alert> : !groups.length ? <Alert severity="warning">No hay producto disponible para este cliente con los filtros seleccionados.</Alert> : <TableContainer sx={{ maxHeight: '50vh' }}><Table stickyHeader size="small"><TableHead><TableRow>
         {['Ítem', 'Orden de compra', 'Talla', 'Disponibles', `Peso ${weightUnit}`, 'Seriales a solicitar', 'Kg asignados'].map(label => <TableCell key={label}>{label}</TableCell>)}

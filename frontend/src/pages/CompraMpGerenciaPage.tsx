@@ -79,7 +79,7 @@ export default function CompraMpGerenciaPage({ userId }: { userId: string }) {
             <ToggleButton value="wso">Libras WSO</ToggleButton><ToggleButton value="hoso">Libras HOSO</ToggleButton><ToggleButton value="costos">Ver costos</ToggleButton>
           </ToggleButtonGroup>
         </Box>
-        {periodReport && <MateriaPrimaProveedorDiarioTable hiddenProviders={hidden} period={periodReport} monthOrder="asc" unit={metric === 'wso' ? 'WSO' : 'HOSO'} costMode={costMode} source={source(detail, detail.data?.rows.map(row => ({ ...row, librasHoso: metric === 'wso' ? row.librasWso : metric === 'hoso' ? row.librasHoso : row.costoUsd })))} />}
+        {periodReport && <MateriaPrimaProveedorDiarioTable hiddenProviders={hidden} period={periodReport} monthOrder="asc" showWeekNumber unit={metric === 'wso' ? 'WSO' : 'HOSO'} costMode={costMode} source={source(detail, detail.data?.rows.map(row => ({ ...row, librasHoso: metric === 'wso' ? row.librasWso : metric === 'hoso' ? row.librasHoso : row.costoUsd })))} />}
         {activeView === 'talla' && <MateriaPrimaTallaTable title={costMode ? 'Costos de Materia Prima por Talla' : 'Materia Prima por Talla'} icon={<Inventory2OutlinedIcon color="primary" sx={{ fontSize: 16 }} />} subtitle={costMode ? 'Costos USD por proveedor y talla' : `Libras ${metric === 'wso' ? 'WSO' : 'HOSO'} por proveedor y talla`} hiddenProviders={hidden} source={source(range, tallaRows)} valueFormat={costMode ? 'currency' : 'number'} />}
       </Stack> : undefined}
     </MateriaPrimaProveedorCombinedCards>

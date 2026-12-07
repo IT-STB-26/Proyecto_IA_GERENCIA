@@ -154,3 +154,38 @@ test('rechaza nuevos ítems de otro cliente, agotados, inventados o con cantidad
  assert.throws(()=>applyLoadEdit(saved,[base,extra],over),/existencia/);
  assert.throws(()=>applyLoadEdit(saved,[base,extra],[lines(1)[1]]),/Revisa/);
 });
+
+test('actualizar precarga refleja cambios de orden de compra y otros datos de la producción',()=>{
+ const {completePreload,syncPreloadLots}=require('../dist/services/load-edit');
+ const initial=planPreload([{...base,cantidadSerial:4,pesoKilos:40},second],{},[{key,quantity:6}]);
+ initial[0].excludedLots=[];
+ const changedBase={...base,noOrdenCompra:'99',codigoExterno:'B',fechaProduccion:'2026-10-20',color:'A3',cantidadSerial:4,pesoKilos:40};
+ const synced=syncPreloadLots(initial,[changedBase,second]);
+ assert.equal(synced.changed,1);
+ const lot=synced.items[0].allocations.find(row=>row.codigoProduccion==='PROD1');
+ assert.equal(lot.noOrdenCompra,'99');assert.equal(lot.codigoExterno,'B');assert.equal(lot.fechaProduccion,'2026-10-20');assert.equal(lot.color,'A3');
+ assert.equal(lot.cantidadSerial,4);assert.equal(lot.pesoKilos,40);
+ assert.equal(initial[0].allocations[0].noOrdenCompra,'1');
+ const completed=completePreload(synced.items,[changedBase,second]);
+ assert.equal(completed[0].assigned,6);
+ assert.equal(completed[0].allocations.find(row=>row.codigoProduccion==='PROD1').noOrdenCompra,'99');
+ assert.equal(completed[0].allocations.filter(row=>row.codigoProduccion==='PROD1').length,1);
+ assert.equal(syncPreloadLots(completed,[changedBase,second]).changed,0);
+});
+
+test('actualizar precarga no cambia producciones sin código o ambiguas y renombra exclusiones',()=>{
+ const {syncPreloadLots}=require('../dist/services/load-edit');
+ const noCode=planPreload([{...base,codigoProduccion:''}],{},[{key,quantity:2}]);
+ assert.equal(syncPreloadLots(noCode,[{...base,codigoProduccion:'',noOrdenCompra:'5'}]).changed,0);
+ const initial=planPreload([base],{},[{key,quantity:2}]);
+ assert.equal(syncPreloadLots(initial,[{...base,noOrdenCompra:'5'},{...base,noOrdenCompra:'6'}]).changed,0);
+ initial[0].excludedLots=[lotKey(second)];
+ const moved={...second,noOrdenCompra:'7'};
+ const synced=syncPreloadLots(initial,[base,moved]);
+ assert.equal(synced.changed,0);
+ const both=planPreload([base,second],{},[{key,quantity:12}]);
+ both[0].excludedLots=[lotKey(second)];
+ const result=syncPreloadLots(both,[base,moved]);
+ assert.equal(result.changed,1);
+ assert.deepEqual(result.items[0].excludedLots,[lotKey(moved)]);
+});

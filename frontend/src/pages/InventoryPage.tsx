@@ -248,7 +248,7 @@ export default function InventoryPage({ userId, onPreload, canRequestLoad }: { c
   return (
     <Stack sx={{ height: '100%', minHeight: 0, py: 1 }} spacing={1.25}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" gap={2} flexWrap="wrap">
-        <Box><Typography variant="h5" fontWeight={800}>Inventario PT</Typography><Typography color="text.secondary">Organiza, agrupa y filtra el producto disponible.</Typography></Box>
+        <Box><Typography variant="h5" fontWeight={800}>Inventario Exportaciones</Typography><Typography color="text.secondary">Organiza, agrupa y filtra el producto disponible.</Typography></Box>
         <Stack direction="row" gap={1}>{canRequestLoad && <Button variant="contained" disabled={loading || inventoryQuery.isError || !filteredItems.length} onClick={() => setRequestOpen(true)}>Solicitar carga</Button>}<Button variant="outlined" startIcon={<RefreshOutlinedIcon />} onClick={() => void load()} disabled={inventoryQuery.isFetching}>{inventoryQuery.isFetching ? 'Actualizando…' : 'Actualizar'}</Button></Stack>
       </Stack>
 

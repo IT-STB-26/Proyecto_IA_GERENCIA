@@ -69,6 +69,7 @@ export type DashboardView =
   | 'dashboard'
   | 'exportaciones'
   | 'inventory'
+  | 'inventario-pt'
   | 'carga'
   | 'ordenes-compra'
   | 'inventario-fresco'
@@ -116,7 +117,8 @@ const NAVIGATION_GROUPS: NavigationGroup[] = [
     { view: 'dashboard', label: 'IQF', permission: 'iqf', icon: <AcUnitOutlinedIcon fontSize="small" /> },
   ] },
   { id: 'inventario', label: 'Exportaciones', icon: <LocalShippingOutlinedIcon fontSize="small" />, items: [
-    { view: 'inventory', label: 'Inventario PT', permission: 'inventario', icon: <Inventory2OutlinedIcon fontSize="small" /> },
+    { view: 'inventory', label: 'Inventario Exportaciones', permission: 'inventario', icon: <Inventory2OutlinedIcon fontSize="small" /> },
+    { view: 'inventario-pt', label: 'Inventario PT', permission: 'inventario', icon: <Inventory2OutlinedIcon fontSize="small" /> },
     { view: 'ordenes-compra', label: 'Órdenes de Compra', permission: 'ordenes_compra', icon: <ShoppingCartOutlinedIcon fontSize="small" /> },
     { view: 'carga', label: 'Carga', permission: 'cargas', icon: <AssignmentOutlinedIcon fontSize="small" /> },
     { view: 'exportaciones', label: 'Exportaciones', permission: 'exportaciones', icon: <LocalShippingOutlinedIcon fontSize="small" /> },
@@ -280,7 +282,7 @@ export default function DashboardLayout({
               ESF Seafood
             </Typography>
           </Stack>
-          {currentView !== null && currentView !== 'users' && currentView !== 'inventory' && currentView !== 'carga' && currentView !== 'inventario-fresco' && currentView !== 'prestamos' && currentView !== 'rankings' && currentView !== 'reportes-ejecutivos' && currentView !== 'resumen-procesos' && currentView !== 'personal' && currentView !== 'rendimientos' && currentView !== 'power-bi' && (
+          {currentView !== null && currentView !== 'users' && currentView !== 'inventory' && currentView !== 'inventario-pt' && currentView !== 'carga' && currentView !== 'inventario-fresco' && currentView !== 'prestamos' && currentView !== 'rankings' && currentView !== 'reportes-ejecutivos' && currentView !== 'resumen-procesos' && currentView !== 'personal' && currentView !== 'rendimientos' && currentView !== 'power-bi' && (
             <Button
               size="small"
               variant="outlined"
@@ -395,7 +397,7 @@ export default function DashboardLayout({
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
-        {currentView !== 'users' && currentView !== 'inventory' && currentView !== 'carga' && currentView !== 'inventario-fresco' && currentView !== 'prestamos' && currentView !== 'rankings' && currentView !== 'reportes-ejecutivos' && currentView !== 'resumen-procesos' && currentView !== 'personal' && currentView !== 'rendimientos' && currentView !== 'power-bi' && (
+        {currentView !== 'users' && currentView !== 'inventory' && currentView !== 'inventario-pt' && currentView !== 'carga' && currentView !== 'inventario-fresco' && currentView !== 'prestamos' && currentView !== 'rankings' && currentView !== 'reportes-ejecutivos' && currentView !== 'resumen-procesos' && currentView !== 'personal' && currentView !== 'rendimientos' && currentView !== 'power-bi' && (
           <MenuItem onClick={() => { setMobileActionsAnchor(null); void handleRefresh(); }} disabled={isRefreshing}>
             <RefreshOutlinedIcon fontSize="small" sx={{ mr: 1.25 }} />
             {isRefreshing ? 'Actualizando…' : 'Actualizar datos'}

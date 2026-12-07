@@ -10,6 +10,7 @@ import UsersPage from './pages/UsersPage';
 import PurchaseOrdersPage from './pages/PurchaseOrdersPage';
 import PreloadPage from './pages/PreloadPage';
 import InventoryPage from './pages/InventoryPage';
+import InventoryPtPage from './pages/InventoryPtPage';
 import FreshInventoryPage from './pages/FreshInventoryPage';
 import CompraMpGerenciaPage from './pages/CompraMpGerenciaPage';
 import CompraMateriaPrimaPage from './pages/CompraMateriaPrimaPage';
@@ -40,6 +41,7 @@ const PERMISO_POR_VISTA: Record<DashboardView, Permiso> = {
   exportaciones: 'exportaciones',
   users: 'usuarios',
   inventory: 'inventario',
+  'inventario-pt': 'inventario',
   carga: 'cargas',
   'ordenes-compra': 'ordenes_compra',
   'inventario-fresco': 'inventario_fresco',
@@ -62,6 +64,7 @@ const VIEW_ORDER: DashboardView[] = [
   'dashboard',
   'exportaciones',
   'inventory',
+  'inventario-pt',
   'carga',
   'ordenes-compra',
   'inventario-fresco',
@@ -190,6 +193,8 @@ export default function App() {
           <FreshInventoryPage />
         ) : view === 'inventory' ? (
           <InventoryPage canRequestLoad={tienePermiso(user, 'cargas')} userId={user.id} onPreload={() => { setCurrentView('carga'); persistView('carga'); }} />
+        ) : view === 'inventario-pt' ? (
+          <InventoryPtPage userId={user.id} />
         ) : view === 'carga' ? (
           <PreloadPage canViewInventory={tienePermiso(user, 'inventario')} userId={user.id} onInventory={() => { setCurrentView('inventory'); persistView('inventory'); }} />
         ) : view === 'ordenes-compra' ? (

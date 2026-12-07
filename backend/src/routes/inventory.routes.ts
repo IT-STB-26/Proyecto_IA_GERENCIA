@@ -14,7 +14,7 @@ import { listPreloads, savePreload, getPreload, updatePreload, listLoadEdits, de
 
 import { buildLoadReport, exportLoadReport } from '../services/load-report';
 
-import { editCandidates, additionalEditCandidates, applyLoadEdit, completePreload } from '../services/load-edit';
+import { editCandidates, additionalEditCandidates, applyLoadEdit, completePreload, syncPreloadLots } from '../services/load-edit';
 
 import { subtractLoad } from '../services/load-remainder';
 
@@ -129,13 +129,17 @@ router.post('/preloads/:id/refresh', asyncHandler(async (req, res) => {
   const load = await getPreload(id);
   if (!load) { res.status(404).json({ error: 'Precarga no encontrada.' }); return; }
   if (load.revision !== revision) { res.status(409).json({ error: 'La precarga cambió. Actualiza el historial y vuelve a intentarlo.' }); return; }
-  const items = completePreload(load.items, await getInventory());
+  const inventory = await getInventory();
+  const synced = syncPreloadLots(load.items, inventory);
+  const items = completePreload(synced.items, inventory);
   const before = load.items.reduce((sum: number, item: import('../services/preload-planner').PlannedItem) => sum + item.allocations.reduce((total, lot) => total + lot.cantidadSerial, 0), 0);
   const added = items.reduce((sum, item) => sum + item.assigned, 0) - before;
-  if (!added) { res.json({ added: 0, revision }); return; }
-  const next = await updatePreload(id, revision, res.locals.authUser.id, 'Actualizar precarga: completar faltantes con inventario disponible', { notes: load.notes, filters: load.filters, items });
+  const updated = synced.changed;
+  if (!added && !updated) { res.json({ added: 0, updated: 0, revision }); return; }
+  const reason = ['Actualizar precarga:', updated ? `datos actualizados en ${updated} producción(es)` : '', updated && added ? 'y' : '', added ? 'completar faltantes con inventario disponible' : ''].filter(Boolean).join(' ');
+  const next = await updatePreload(id, revision, res.locals.authUser.id, reason, { notes: load.notes, filters: load.filters, items });
   if (!next) { res.status(409).json({ error: 'La precarga cambió. Actualiza el historial y vuelve a intentarlo.' }); return; }
-  res.json({ added, revision: next });
+  res.json({ added, updated, revision: next });
 }));
 
 router.put('/preloads/:id', asyncHandler(async (req, res) => {

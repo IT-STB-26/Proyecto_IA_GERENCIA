@@ -38,6 +38,13 @@ function endOfIsoWeek(value: string): string {
   return date.toISOString().slice(0, 10);
 }
 
+function isoWeekNumber(value: string): number {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 4 - (date.getUTCDay() || 7));
+  const yearStart = Date.UTC(date.getUTCFullYear(), 0, 1);
+  return Math.ceil(((date.getTime() - yearStart) / 86400000 + 1) / 7);
+}
+
 const HEADER_SX = { fontWeight: 800, bgcolor: '#f1f5f9', color: '#172033', whiteSpace: 'nowrap' } as const;
 const TOTAL_SX = {
   position: 'sticky',
@@ -50,7 +57,7 @@ const TOTAL_SX = {
   borderTopColor: 'divider',
 } as const;
 
-export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, period = 'dia', source, costMode = false, unit = 'HOSO', monthOrder = 'desc' }: { hiddenProviders: Set<string>; period?: Period; source?: WidgetSource; costMode?: boolean; unit?: 'WSO' | 'HOSO'; monthOrder?: 'asc' | 'desc' }) {
+export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, period = 'dia', source, costMode = false, unit = 'HOSO', monthOrder = 'desc', showWeekNumber = false }: { hiddenProviders: Set<string>; period?: Period; source?: WidgetSource; costMode?: boolean; unit?: 'WSO' | 'HOSO'; monthOrder?: 'asc' | 'desc'; showWeekNumber?: boolean }) {
   const weeklyRange = useMemo(() => {
     const end = dayjs();
     const mondayOffset = (end.day() + 6) % 7;
@@ -135,13 +142,13 @@ export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, peri
             },
           }}>
         <TableHead><TableRow>
-          <TableCell sx={{ ...HEADER_SX, position: 'sticky', left: 0, zIndex: 4, minWidth: isWeekly ? 210 : 125 }}>{isMonthly ? 'Mes' : isWeekly ? 'Semana' : 'Fecha'}</TableCell>
+          <TableCell sx={{ ...HEADER_SX, position: 'sticky', left: 0, zIndex: 4, minWidth: isWeekly ? (showWeekNumber ? 250 : 210) : 125 }}>{isMonthly ? 'Mes' : isWeekly ? 'Semana' : 'Fecha'}</TableCell>
           {report.proveedores.map((proveedor) => <TableCell key={proveedor} align="right" sx={HEADER_SX}>{proveedor}</TableCell>)}
           <TableCell align="right" sx={HEADER_SX}>Total {periodNoun}</TableCell>
         </TableRow></TableHead>
         <TableBody>
           {report.periodos.map(([fecha, valores]) => <TableRow key={fecha} hover>
-            <TableCell sx={{ position: 'sticky', left: 0, zIndex: 1, bgcolor: 'background.paper', fontWeight: 700 }}>{isWeekly ? `${formatPeriodo(fecha)} → ${formatPeriodo(endOfIsoWeek(fecha))}` : formatPeriodo(fecha)}</TableCell>
+            <TableCell sx={{ position: 'sticky', left: 0, zIndex: 1, bgcolor: 'background.paper', fontWeight: 700 }}>{isWeekly ? <>{showWeekNumber && <Box component="span" sx={{ display: 'inline-block', pr: 1, mr: 1, borderRight: '1px solid', borderRightColor: 'divider' }}>Sem {isoWeekNumber(fecha)}</Box>}{`${formatPeriodo(fecha)} → ${formatPeriodo(endOfIsoWeek(fecha))}`}</> : formatPeriodo(fecha)}</TableCell>
             {report.proveedores.map((proveedor) => <TableCell key={proveedor} align="right">{formatValue(valores.get(proveedor) ?? 0, valueFormat)}</TableCell>)}
             <TableCell align="right" sx={{ fontWeight: 800 }}>{formatValue(Array.from(valores.values()).reduce((sum, value) => sum + value, 0), valueFormat)}</TableCell>
           </TableRow>)}

@@ -97,3 +97,49 @@ export function completePreload(saved: PlannedItem[], inventory: InventoryItem[]
   });
   return applyLoadEdit(saved, inventory, lines);
 }
+
+/** Datos de la producción que pueden cambiar en origen sin cambiar la producción (OrdenProduccion). */
+const SYNC_FIELDS = ['noOrdenCompra', 'codigoExterno', 'fechaProduccion', 'nombreFinca', 'laguna', 'color', 'disponibilidad'] as const;
+const productionKey = (item: InventoryItem) => item.codigoProduccion?.trim() ? JSON.stringify([itemKey(item), item.codigoProduccion.trim()]) : null;
+
+/**
+ * Actualiza en la carga guardada los datos de cada producción (orden de compra, código externo,
+ * fecha, finca, laguna, color y disponibilidad) con los valores actuales del inventario.
+ * La producción se reconoce por ítem + código de producción; las cantidades y pesos se conservan.
+ */
+export function syncPreloadLots(saved: PlannedItem[], inventory: InventoryItem[]): { items: PlannedItem[]; changed: number } {
+  const live = new Map<string, InventoryItem | null>();
+  for (const item of inventory) {
+    const key = productionKey(item);
+    if (!key || !hasPurchaseOrder(item)) continue;
+    const old = live.get(key);
+    // Si la misma producción aparece con datos distintos no se puede elegir con seguridad.
+    live.set(key, old === undefined || (old && lotKey(old) === lotKey(item) && old.disponibilidad === item.disponibilidad) ? item : null);
+  }
+  const changedLots = new Set<string>();
+  const renamed = new Map<string, string>();
+  const sync = (item: InventoryItem): InventoryItem => {
+    const key = productionKey(item);
+    const current = key ? live.get(key) : undefined;
+    if (!current || SYNC_FIELDS.every(field => (item[field] ?? '') === (current[field] ?? ''))) return item;
+    const next = { ...item };
+    for (const field of SYNC_FIELDS) next[field] = current[field] as string;
+    changedLots.add(key!);
+    renamed.set(lotKey(item), lotKey(next));
+    return next;
+  };
+  const merge = (rows: InventoryItem[], combine: (a: InventoryItem, b: InventoryItem) => InventoryItem) => {
+    const result = new Map<string, InventoryItem>();
+    for (const row of rows) { const key = lotKey(row); const old = result.get(key); result.set(key, old ? combine(old, row) : row); }
+    return [...result.values()];
+  };
+  const items = saved.map(group => {
+    const allocations = merge(group.allocations.map(sync), (a, b) => ({ ...a, cantidadSerial: a.cantidadSerial + b.cantidadSerial, pesoKilos: a.pesoKilos + b.pesoKilos,
+      availableSerial: a.availableSerial === undefined && b.availableSerial === undefined ? undefined : Math.max(a.availableSerial ?? 0, b.availableSerial ?? 0) }))
+      .sort((a, b) => a.fechaProduccion.localeCompare(b.fechaProduccion) || a.noOrdenCompra.localeCompare(b.noOrdenCompra));
+    const initialStock = group.initialStock && merge(group.initialStock.map(sync), (a, b) => ({ ...a, cantidadSerial: Math.max(a.cantidadSerial, b.cantidadSerial), pesoKilos: Math.max(a.pesoKilos, b.pesoKilos) }));
+    const excludedLots = group.excludedLots && [...new Set(group.excludedLots.map(key => renamed.get(key) ?? key))];
+    return { ...group, item: sync(group.item), allocations, ...(initialStock ? { initialStock } : {}), ...(excludedLots ? { excludedLots } : {}) };
+  });
+  return { items, changed: changedLots.size };
+}

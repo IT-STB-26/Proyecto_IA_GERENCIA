@@ -46,7 +46,7 @@ export const PERMISO_LABELS: Record<Permiso, string> = {
   iqf: 'IQF',
   ordenar_clientes_iqf: 'Ordenar clientes de IQF para todos',
   exportaciones: 'Exportaciones',
-  inventario: 'Inventario PT',
+  inventario: 'Inventario Exportaciones',
   cargas: 'Cargas',
   ordenes_compra: 'Órdenes de Compra',
   inventario_fresco: 'Inventario Fresco',
