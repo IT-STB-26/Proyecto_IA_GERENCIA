@@ -122,3 +122,14 @@ export async function savePtClientCategories(categories: Record<string, PtClient
       WHEN NOT MATCHED THEN INSERT (clave, valor) VALUES (@key, @value);
     `);
 }
+
+const PT_STYLE_ORDER_KEY = 'inventario-pt.orden-estilos';
+
+/** Orden manual de estilos en Inventario (los que no estén van después, en orden alfabético). */
+export async function getPtStyleOrder(): Promise<string[]> {
+  return getSharedOrder(PT_STYLE_ORDER_KEY);
+}
+
+export async function savePtStyleOrder(order: string[]): Promise<void> {
+  return saveSharedOrder(PT_STYLE_ORDER_KEY, order);
+}

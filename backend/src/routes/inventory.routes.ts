@@ -1,5 +1,5 @@
 import { requirePermission } from '../middleware/sessionAuth';
-import { getPtClientCategories, savePtClientCategories, PT_CLIENT_CATEGORIES, PtClientCategory } from '../services/shared-config.service';
+import { getPtClientCategories, savePtClientCategories, getPtStyleOrder, savePtStyleOrder, PT_CLIENT_CATEGORIES, PtClientCategory } from '../services/shared-config.service';
 import { nextShippingCode } from '../utils/shippingCode';
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler';
@@ -53,8 +53,17 @@ router.get('/', requirePermission('inventario'), asyncHandler(async (_req, res) 
 
 // Inventario PT: mismas existencias, sin excluir producciones sin orden de compra.
 router.get('/pt', requirePermission('inventario_pt'), asyncHandler(async (_req, res) => {
-  const [items, categories] = await Promise.all([getInventory({ includeWithoutOrder: true }), getPtClientCategories()]);
-  res.json({ items, categories });
+  const [items, categories, styleOrder] = await Promise.all([getInventory({ includeWithoutOrder: true }), getPtClientCategories(), getPtStyleOrder()]);
+  res.json({ items, categories, styleOrder });
+}));
+
+router.put('/pt/style-order', requirePermission('ordenar_estilos_inventario'), asyncHandler(async (req, res) => {
+  const order: unknown = req.body?.order;
+  if (!Array.isArray(order) || order.length > 500 || !order.every(style => typeof style === 'string' && style.trim() && style.length <= 500) || new Set(order).size !== order.length) {
+    res.status(400).json({ error: 'El orden de estilos no es válido.' }); return;
+  }
+  await savePtStyleOrder(order);
+  res.json({ order });
 }));
 
 router.put('/pt/categories', requirePermission('categorizar_clientes_pt'), asyncHandler(async (req, res) => {

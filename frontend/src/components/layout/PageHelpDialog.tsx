@@ -119,11 +119,11 @@ const PAGE_HELP: Record<DashboardView, PageHelp> = {
   },
   'inventario-pt': {
     title: 'Inventario',
-    purpose: 'Resume el producto disponible por cliente y antigüedad, con un estilo por columna.',
+    purpose: 'Resume el producto disponible por categoría de cliente y estilo, con detalle por cliente y antigüedad.',
     sections: [
-      { title: 'Antigüedad', body: 'Se calcula desde la fecha de producción hasta hoy: semanas durante el primer mes (1 a 4 semanas), luego meses (1 a 11) y después años. Las filas más antiguas aparecen primero.' },
-      { title: 'Cantidades y totales', body: 'Las celdas muestran el peso en kilos o libras según el selector. Cada cliente tiene su fila Total y la columna Gran total suma todos los estilos. Puedes contraer cada cliente con la flecha o filtrar por nombre de cliente.' },
-      { title: 'Categorías', body: 'Usa los botones de categoría para ver solo los clientes de Exportación, Terceros o Rechazo. Quien tenga el permiso Categorizar clientes de Inventario puede asignar la categoría de cada cliente con el botón Categorizar clientes; el cambio aplica para todos los usuarios.' },
+      { title: 'Resumen y tarjetas', body: 'Al entrar se ve el resumen por estilo con una columna por categoría (Exportación, Rechazo, Terceros) y el total. Las tarjetas de arriba muestran el peso de cada categoría; al dar clic en una se abre el detalle por cliente de esa categoría, y la tarjeta Total abre todos los clientes. Da clic otra vez en la tarjeta o en Resumen por estilo para volver.' },
+      { title: 'Detalle y antigüedad', body: 'El detalle muestra cada cliente con sus rangos de antigüedad (semanas, meses o años desde la fecha de producción) y un estilo por columna. En la fila total de cada cliente, la columna Antigüedad muestra el promedio ponderado por peso; pasa el cursor para ver los días.' },
+      { title: 'Categorías y orden de estilos', body: 'Con el permiso Categorizar clientes de Inventario se asigna a cada cliente Exportación, Terceros o Rechazo. Con el permiso Ordenar estilos de Inventario se define el orden de los estilos, que se usa en el resumen y en las columnas del detalle. Ambos cambios aplican para todos los usuarios.' },
     ],
     dataNote: 'Muestra todos los clientes, incluidas las producciones sin orden de compra. Es independiente de Inventario Exportaciones: sus filtros y exclusiones no se aplican aquí.',
   },

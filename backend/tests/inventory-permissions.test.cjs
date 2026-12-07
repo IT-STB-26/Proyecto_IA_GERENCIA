@@ -6,6 +6,7 @@ const preloads=require('../dist/services/preload.service');
 inventory.getInventory=async()=>[];
 const sharedConfig=require('../dist/services/shared-config.service');
 sharedConfig.getPtClientCategories=async()=>({});
+sharedConfig.getPtStyleOrder=async()=>[];
 preloads.listPreloads=async()=>[];
 preloads.getLatestClientPreload=async client=>client==='Cliente' ? {notes:'EMB-0099'} : client==='Sin número' ? {notes:'EMBARQUE'} : null;
 const router=require('../dist/routes/inventory.routes').default;
@@ -41,6 +42,9 @@ test('Inventario PT y Cargas tienen permisos independientes en la API',async()=>
   for(const permissions of ['inventario_pt','inventario','']) assert.equal((await put(permissions,{Cliente:'exportacion'})).status,403,`categorías: ${permissions}`);
   assert.equal((await put('categorizar_clientes_pt',{Cliente:'otra'})).status,400);
   assert.equal((await put('categorizar_clientes_pt',[])).status,400);
+  const putOrder=(permissions,order)=>fetch(`${base}/pt/style-order`,{method:'PUT',headers:{permissions,'content-type':'application/json'},body:JSON.stringify({order})});
+  for(const permissions of ['inventario_pt','categorizar_clientes_pt','']) assert.equal((await putOrder(permissions,['PD'])).status,403,`orden: ${permissions}`);
+  for(const order of [['PD','PD'],'PD',[''],[1]]) assert.equal((await putOrder('ordenar_estilos_inventario',order)).status,400);
   for(const method of ['GET','PUT']) assert.equal((await fetch(`${base}/preferences`,{method,headers:{permissions:'inventario_pt'}})).status,403);
   for(const [method,path] of [['GET','/preloads'],['POST','/preloads/1/refresh']]) assert.equal((await fetch(base+path,{method,headers:{permissions:'inventario_pt'}})).status,403,`${method} ${path}`);
   assert.equal((await fetch(base,{headers:{admin:'true'}})).status,200);
