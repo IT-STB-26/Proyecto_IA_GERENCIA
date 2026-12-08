@@ -26,6 +26,8 @@ interface Props {
   hiddenProviders?: Set<string>;
   source?: WidgetSource;
   valueFormat?: ValueFormat;
+  /** Oculta título y subtítulo cuando la página ya los muestra. */
+  hideHeader?: boolean;
 }
 
 interface SourceRow {
@@ -51,6 +53,7 @@ export default function MateriaPrimaTallaTable({
   hiddenProviders,
   source,
   valueFormat = 'number',
+  hideHeader = false,
 }: Props) {
   const sqlQuery = useWidgetData('compra-mp-por-talla', undefined, !source);
   const { data, isLoading, isError, error, dataUpdatedAt } = source ?? sqlQuery;
@@ -82,7 +85,7 @@ export default function MateriaPrimaTallaTable({
 
   return (
     <Box sx={{ minWidth: 0, width: '100%' }}>
-      <Stack direction="row" alignItems="center" spacing={0.75} mb={0.9} flexWrap="wrap" useFlexGap>
+      {!hideHeader && <Stack direction="row" alignItems="center" spacing={0.75} mb={0.9} flexWrap="wrap" useFlexGap>
         {icon}
         <Typography variant="subtitle2" fontWeight={800} sx={{ fontSize: 13 }}>{title}</Typography>
         {subtitle && (
@@ -90,7 +93,7 @@ export default function MateriaPrimaTallaTable({
             {subtitle}{dataUpdatedAt ? ` · actualizado ${new Date(dataUpdatedAt).toLocaleTimeString()}` : ''}
           </Typography>
         )}
-      </Stack>
+      </Stack>}
 
       {isLoading && <Skeleton variant="rounded" height={260} />}
       {isError && <Alert severity="error" sx={{ py: 0.5 }}>Error al cargar datos: {error instanceof Error ? error.message : 'desconocido'}</Alert>}

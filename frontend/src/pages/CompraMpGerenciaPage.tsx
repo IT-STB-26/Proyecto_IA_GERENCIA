@@ -9,7 +9,7 @@ import { apiClient } from '../api/client';
 import ProcessFilters from '../components/filters/ProcessFilters';
 import ResumenCards from '../components/live/ResumenCards';
 import MateriaPrimaProveedorCombinedCards from '../components/charts/MateriaPrimaProveedorCombinedCards';
-import MateriaPrimaProveedorDiarioTable from '../components/charts/MateriaPrimaProveedorDiarioTable';
+import MateriaPrimaProveedorDiarioTable, { proveedorPeriodHeading } from '../components/charts/MateriaPrimaProveedorDiarioTable';
 import MateriaPrimaTallaTable from '../components/charts/MateriaPrimaTallaTable';
 import { useFilters } from '../context/FiltersContext';
 import { useHiddenProveedores } from '../utils/hiddenProveedores';
@@ -59,6 +59,10 @@ export default function CompraMpGerenciaPage({ userId }: { userId: string }) {
   const totals = { day: visibleCompraMpTotals(currentDay.data, hidden), week: visibleCompraMpTotals(week.data, hidden), month: visibleCompraMpTotals(month.data, hidden), range: visibleCompraMpTotals(range.data, hidden) };
   const summaryError = [currentDay, week, month].find(query => query.isError);
   if (selection.isLoading) return selection.error ? <Alert severity="error" action={<Button onClick={selection.retry}>Reintentar</Button>}>{selection.error}</Alert> : <LinearProgress aria-label="Cargando selección de proveedores" />;
+  // El título del reporte activo reemplaza al de la tarjeta para no repetir otra fila.
+  const reportHeading = periodReport
+    ? proveedorPeriodHeading({ period: periodReport, costMode, unit: metric === 'wso' ? 'WSO' : 'HOSO', hasSource: true })
+    : activeView === 'talla' ? { title: costMode ? 'Costos de Materia Prima por Talla' : 'Materia Prima por Talla', subtitle: costMode ? 'Costos USD por proveedor y talla' : `Libras ${metric === 'wso' ? 'WSO' : 'HOSO'} por proveedor y talla` } : null;
   return <Stack spacing={1.5} sx={{ height: '100%', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', pb: 1.5 }}>
     <ProcessFilters title="Filtros de compra de materia prima" hideTurno hint="Mismo reporte con datos de la API. Los contadores usan HOSO de origen; los costos corresponden al precio por talla y proveedor/cliente. El desglose de proveedores responde al rango de fechas." />
     {selection.error && <Alert severity="error">{selection.error}</Alert>}
@@ -70,14 +74,14 @@ export default function CompraMpGerenciaPage({ userId }: { userId: string }) {
       { label: 'Promedio por semana', value: (totals.month?.lbs_hoso ?? 0) / periods.monthWeeks, unit: 'lbs/semana', detail: totals.month ? `Costo/semana: ${formatValue(totals.month.monto_usd / periods.monthWeeks, 'currency')}` : undefined },
     ]} />
     {!dateError && <>
-    <MateriaPrimaProveedorCombinedCards hidden={hidden} setHidden={setHidden} source={{ ...source(range, providers), ...(totals.range ? { totals: { libras: totals.range.lbs_wso, hoso: totals.range.lbs_hoso, costo: totals.range.monto_usd } } : {}) }} monthlySource={source(annual, annualRows)} actions={[
+    <MateriaPrimaProveedorCombinedCards title={reportHeading?.title} subtitle={reportHeading?.subtitle} hidden={hidden} setHidden={setHidden} source={{ ...source(range, providers), ...(totals.range ? { totals: { libras: totals.range.lbs_wso, hoso: totals.range.lbs_hoso, costo: totals.range.monto_usd } } : {}) }} monthlySource={source(annual, annualRows)} actions={[
       ...(['dia', 'semana', 'mes', 'talla'] as const).map((view, i) => <ToggleButton key={view} value={view} selected={activeView === view} aria-label={`Ver reporte ${['diario', 'semanal', 'mensual', 'por talla'][i]}`} onClick={() => setActiveView(current => current === view ? null : view)}>{view === 'talla' ? <Inventory2OutlinedIcon sx={{ fontSize: 14, mr: .5 }} /> : <CalendarMonthOutlinedIcon sx={{ fontSize: 14, mr: .5 }} />}{['Diario', 'Semanal', 'Mensual', 'Por talla'][i]}</ToggleButton>),
     ]} extraActions={activeView && <ToggleButtonGroup exclusive size="small" value={metric} onChange={(_, value: ReportMetric | null) => { if (value) setMetrics(current => ({ ...current, [activeView]: value })); }} aria-label={`Unidad del reporte ${activeView}`} sx={{ ml: { sm: 1 }, '& .MuiToggleButton-root': { textTransform: 'none', fontWeight: 700, fontSize: 11, minHeight: 44, px: 1.25, whiteSpace: 'nowrap' } }}>
       <ToggleButton value="wso">Libras WSO</ToggleButton><ToggleButton value="hoso">Libras HOSO</ToggleButton><ToggleButton value="costos">Ver costos</ToggleButton>
     </ToggleButtonGroup>}>
       {activeView ? <Stack spacing={1.25}>
-        {periodReport && <MateriaPrimaProveedorDiarioTable hiddenProviders={hidden} period={periodReport} monthOrder="asc" showWeekNumber unit={metric === 'wso' ? 'WSO' : 'HOSO'} costMode={costMode} source={source(detail, detail.data?.rows.map(row => ({ ...row, librasHoso: metric === 'wso' ? row.librasWso : metric === 'hoso' ? row.librasHoso : row.costoUsd })))} />}
-        {activeView === 'talla' && <MateriaPrimaTallaTable title={costMode ? 'Costos de Materia Prima por Talla' : 'Materia Prima por Talla'} icon={<Inventory2OutlinedIcon color="primary" sx={{ fontSize: 16 }} />} subtitle={costMode ? 'Costos USD por proveedor y talla' : `Libras ${metric === 'wso' ? 'WSO' : 'HOSO'} por proveedor y talla`} hiddenProviders={hidden} source={source(range, tallaRows)} valueFormat={costMode ? 'currency' : 'number'} />}
+        {periodReport && <MateriaPrimaProveedorDiarioTable hiddenProviders={hidden} period={periodReport} monthOrder="asc" showWeekNumber hideHeader unit={metric === 'wso' ? 'WSO' : 'HOSO'} costMode={costMode} source={source(detail, detail.data?.rows.map(row => ({ ...row, librasHoso: metric === 'wso' ? row.librasWso : metric === 'hoso' ? row.librasHoso : row.costoUsd })))} />}
+        {activeView === 'talla' && <MateriaPrimaTallaTable hideHeader title={costMode ? 'Costos de Materia Prima por Talla' : 'Materia Prima por Talla'} icon={<Inventory2OutlinedIcon color="primary" sx={{ fontSize: 16 }} />} subtitle={costMode ? 'Costos USD por proveedor y talla' : `Libras ${metric === 'wso' ? 'WSO' : 'HOSO'} por proveedor y talla`} hiddenProviders={hidden} source={source(range, tallaRows)} valueFormat={costMode ? 'currency' : 'number'} />}
       </Stack> : undefined}
     </MateriaPrimaProveedorCombinedCards>
     {!!totals.range?.lbs_wso_sin_precio && <Alert severity="warning">{formatValue(totals.range.lbs_wso_sin_precio, 'decimal')} lb WSO no tienen precio. Están incluidas en las libras, pero no en el costo.</Alert>}

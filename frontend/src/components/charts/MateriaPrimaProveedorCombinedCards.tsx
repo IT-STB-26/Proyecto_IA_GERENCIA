@@ -10,7 +10,7 @@ import { categoryColor } from '../../utils/categoryColors';
 const WSO_A_ENTERO_FACTOR = 0.65;
 type ProviderRow = { proveedor: string; libras: number; porcentaje: number; total?: boolean; hoso?: number; costo?: number };
 
-export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, actions, extraActions, children, source, monthlySource }: { hidden: Set<string>; setHidden: Dispatch<SetStateAction<Set<string>>>; actions?: ReactNode; extraActions?: ReactNode; children?: ReactNode; source?: WidgetSource; monthlySource?: WidgetSource }) {
+export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, actions, extraActions, title, subtitle, children, source, monthlySource }: { hidden: Set<string>; setHidden: Dispatch<SetStateAction<Set<string>>>; actions?: ReactNode; extraActions?: ReactNode; title?: ReactNode; subtitle?: ReactNode; children?: ReactNode; source?: WidgetSource; monthlySource?: WidgetSource }) {
   const sqlQuery = useWidgetData('compra-mp-por-proveedor', undefined, !source);
   const { data, isLoading, isError, error } = source ?? sqlQuery;
   const sqlMonthly = useWidgetData('compra-mp-materia-prima', undefined, !monthlySource);
@@ -47,7 +47,7 @@ export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, 
 
   return <Card sx={{ flexShrink: 0 }}><CardContent sx={{ p: '14px !important' }}>
     <Stack direction={{ xs: 'column', lg: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', lg: 'center' }} spacing={1} mb={1}>
-      <Box sx={{ minWidth: 0 }}><Typography variant="subtitle2" fontWeight={800}>Materia Prima por Proveedor — WSO y Entero</Typography><Typography variant="caption" color="text.secondary">{source ? 'Rango de fechas seleccionado · WSO, HOSO y costos de la API · precios por proveedor y talla' : 'Rango de fechas seleccionado · Entero equivalente = WSO ÷ 0.65 · fuente: AV_MateriaPrima'}</Typography></Box>
+      <Box sx={{ minWidth: 0 }}><Typography variant="subtitle2" fontWeight={800}>{title ?? 'Materia Prima por Proveedor — WSO y Entero'}</Typography><Typography variant="caption" color="text.secondary">{subtitle ?? (source ? 'Rango de fechas seleccionado · WSO, HOSO y costos de la API · precios por proveedor y talla' : 'Rango de fechas seleccionado · Entero equivalente = WSO ÷ 0.65 · fuente: AV_MateriaPrima')}</Typography></Box>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="stretch" sx={{ minWidth: 0, flexShrink: 0 }}>
         <ToggleButtonGroup size="small" sx={{ width: { xs: '100%', sm: 'auto' }, '& .MuiToggleButton-root': { width: { xs: '100%', sm: 'auto' }, minHeight: 44, px: 1.25, fontSize: 11, fontWeight: 700 } }}>
           <ToggleButton value="proveedores" selected={Boolean(anchorEl)} aria-label="Seleccionar proveedores" onClick={(event) => setAnchorEl(event.currentTarget)}>

@@ -57,7 +57,16 @@ const TOTAL_SX = {
   borderTopColor: 'divider',
 } as const;
 
-export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, period = 'dia', source, costMode = false, unit = 'HOSO', monthOrder = 'desc', showWeekNumber = false }: { hiddenProviders: Set<string>; period?: Period; source?: WidgetSource; costMode?: boolean; unit?: 'WSO' | 'HOSO'; monthOrder?: 'asc' | 'desc'; showWeekNumber?: boolean }) {
+/** Título y descripción del reporte por periodo; la página puede mostrarlos en su propio encabezado. */
+export function proveedorPeriodHeading({ period = 'dia', costMode = false, unit = 'HOSO', hasSource = false }: { period?: Period; costMode?: boolean; unit?: 'WSO' | 'HOSO'; hasSource?: boolean }) {
+  const periodLabel = period === 'mes' ? 'Mensual' : period === 'semana' ? 'Semanal' : 'Diario';
+  return {
+    title: `${costMode ? 'Costo de Materia Prima' : 'Materia Prima'} por Proveedor — ${periodLabel}`,
+    subtitle: `${period === 'mes' ? 'Meses del año en curso (enero a la fecha)' : period === 'semana' ? 'Últimas 12 semanas (lunes a domingo)' : 'Fechas del rango seleccionado'} · ${costMode ? 'costos en USD por proveedor y talla' : hasSource ? `valores en lbs ${unit} de la API` : 'valores en lbs HOSO (WSO ÷ 0.65)'}`,
+  };
+}
+
+export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, period = 'dia', source, costMode = false, unit = 'HOSO', monthOrder = 'desc', showWeekNumber = false, hideHeader = false }: { hiddenProviders: Set<string>; period?: Period; source?: WidgetSource; costMode?: boolean; unit?: 'WSO' | 'HOSO'; monthOrder?: 'asc' | 'desc'; showWeekNumber?: boolean; hideHeader?: boolean }) {
   const weeklyRange = useMemo(() => {
     const end = dayjs();
     const mondayOffset = (end.day() + 6) % 7;
@@ -124,12 +133,13 @@ export default function MateriaPrimaProveedorDiarioTable({ hiddenProviders, peri
   const isFixedRange = isWeekly || isMonthly;
   const periodLabel = isMonthly ? 'Mensual' : isWeekly ? 'Semanal' : 'Diario';
   const periodNoun = isMonthly ? 'mes' : isWeekly ? 'semana' : 'día';
+  const heading = proveedorPeriodHeading({ period, costMode, unit, hasSource: !!source });
 
   return <Box sx={{ minWidth: 0, width: '100%' }}>
-    <Typography variant="subtitle2" fontWeight={800} sx={{ fontSize: 13, mb: 0.25 }}>{costMode ? 'Costo de Materia Prima' : 'Materia Prima'} por Proveedor — {periodLabel}</Typography>
-    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.9 }}>
-      {isMonthly ? 'Meses del año en curso (enero a la fecha)' : isWeekly ? 'Últimas 12 semanas (lunes a domingo)' : 'Fechas del rango seleccionado'} · {costMode ? 'costos en USD por proveedor y talla' : source ? `valores en lbs ${unit} de la API` : 'valores en lbs HOSO (WSO ÷ 0.65)'}
-    </Typography>
+    {!hideHeader && <>
+      <Typography variant="subtitle2" fontWeight={800} sx={{ fontSize: 13, mb: 0.25 }}>{heading.title}</Typography>
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.9 }}>{heading.subtitle}</Typography>
+    </>}
     {isLoading && <Skeleton variant="rounded" height={260} />}
     {isError && <Alert severity="error" sx={{ py: 0.5 }}>Error al cargar el detalle {periodLabel.toLowerCase()}: {error instanceof Error ? error.message : 'desconocido'}</Alert>}
     {!isLoading && !isError && rows.length === 0 && !isFixedRange && <Alert severity="info" sx={{ py: 0.5 }}>Sin materia prima de proveedores visibles en el rango seleccionado.</Alert>}
