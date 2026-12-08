@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
 import {
-  Alert, Autocomplete, Box, Button, ButtonBase, Checkbox, CircularProgress, IconButton, Paper, Stack, Table, TableBody,
+  Alert, Autocomplete, Box, Button, ButtonBase, Checkbox, CircularProgress, IconButton, Paper, Popover, Stack, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
@@ -10,6 +10,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import CategoryOutlinedIcon from '@mui/icons-material/CategoryOutlined';
 import SwapVertOutlinedIcon from '@mui/icons-material/SwapVertOutlined';
 import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
+import FilterListIcon from '@mui/icons-material/FilterList';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../api/client';
 import { convertKilograms, WeightUnit } from '../utils/weightUnits';
@@ -18,7 +19,7 @@ import { PT_CATEGORIES, PT_CATEGORY_COLORS, PT_CATEGORY_LABELS, PtCategory } fro
 import PtClientCategoriesDialog from '../components/PtClientCategoriesDialog';
 import PtStyleOrderDialog from '../components/PtStyleOrderDialog';
 
-type InventoryItem = { nombreCliente: string; estiloFinal: string; fechaProduccion: string; pesoKilos: number; cantidadSerial: number };
+type InventoryItem = { nombreCliente: string; talla: string; estiloFinal: string; fechaProduccion: string; pesoKilos: number; cantidadSerial: number };
 type PtResponse = { items: InventoryItem[]; categories: Record<string, PtCategory>; styleOrder?: string[] };
 /** Columna del resumen y card: una categoría o los clientes sin categoría. */
 type Bucket = PtCategory | 'sin';
@@ -27,6 +28,8 @@ type Detail = Bucket | 'todos' | null;
 /** Promedio de antigüedad ponderado por peso. */
 type AgeAverage = { weightedDays: number; weight: number };
 type AgeRow = { label: string; order: number; values: Map<string, number>; total: number };
+/** Agrupación de las filas del detalle. */
+type Dimension = 'cliente' | 'talla';
 type ClientGroup = { cliente: string; ages: AgeRow[]; values: Map<string, number>; total: number; age: AgeAverage };
 
 const UNIT_KEY = 'inventory-pt-unit';
@@ -55,8 +58,12 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
   const [detail, setDetail] = useState<Detail>(null);
   const [categorizing, setCategorizing] = useState(false);
   const [ordering, setOrdering] = useState(false);
-  const [clientFilter, setClientFilter] = useState<string[]>([]);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [dimension, setDimension] = useState<Dimension>('cliente');
+  // Filtros desde el encabezado de la columna, por dimensión (se aplican en ambas vistas).
+  const [columnFilters, setColumnFilters] = useState<Record<Dimension, string[]>>({ cliente: [], talla: [] });
+  const [filterAnchor, setFilterAnchor] = useState<HTMLElement | null>(null);
+  // Todo inicia contraído: solo se guardan los grupos expandidos.
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   // Consulta propia: incluye producciones sin orden de compra; no comparte caché con Inventario Exportaciones.
   const queryKey = ['inventory-pt', userId];
   const inventoryQuery = useQuery<PtResponse>({
@@ -103,7 +110,9 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
   const report = useMemo(() => {
     const today = todayInHonduras();
     const visible = detail === null ? [] : items.filter(item => (detail === 'todos' || (categories[item.nombreCliente] ?? 'sin') === detail)
-      && (!clientFilter.length || clientFilter.includes(item.nombreCliente)));
+      && (!columnFilters.cliente.length || columnFilters.cliente.includes(item.nombreCliente))
+      && (!columnFilters.talla.length || columnFilters.talla.includes(item.talla)));
+    const keyOf = (item: InventoryItem) => dimension === 'talla' ? item.talla : item.nombreCliente;
     const estilos = sortStyles(visible.map(item => item.estiloFinal), styleOrder);
     const groups = new Map<string, { ages: Map<string, AgeRow>; values: Map<string, number>; total: number; age: AgeAverage }>();
     const totals = new Map<string, number>();
@@ -112,7 +121,7 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
     for (const item of visible) {
       const value = convertKilograms(item.pesoKilos, weightUnit);
       const age = inventoryAge(item.fechaProduccion, today);
-      const group = groups.get(item.nombreCliente) ?? { ages: new Map(), values: new Map(), total: 0, age: { weightedDays: 0, weight: 0 } };
+      const group = groups.get(keyOf(item)) ?? { ages: new Map(), values: new Map(), total: 0, age: { weightedDays: 0, weight: 0 } };
       const row = group.ages.get(age.label) ?? { label: age.label, order: age.order, values: new Map(), total: 0 };
       add(row.values, item.estiloFinal, value); row.total += value;
       add(group.values, item.estiloFinal, value); group.total += value;
@@ -122,13 +131,13 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
         totalAge.weightedDays += age.days * item.pesoKilos; totalAge.weight += item.pesoKilos;
       }
       group.ages.set(age.label, row);
-      groups.set(item.nombreCliente, group);
+      groups.set(keyOf(item), group);
     }
     const clientGroups: ClientGroup[] = Array.from(groups.entries())
       .map(([cliente, group]) => ({ cliente, values: group.values, total: group.total, age: group.age, ages: Array.from(group.ages.values()).sort((a, b) => b.order - a.order) }))
-      .sort((a, b) => a.cliente.localeCompare(b.cliente, 'es'));
+      .sort((a, b) => a.cliente.localeCompare(b.cliente, 'es', { numeric: true }));
     return { estilos, clientGroups, totals, grandTotal, totalAge };
-  }, [items, clientFilter, weightUnit, categories, detail, styleOrder]);
+  }, [items, columnFilters, dimension, weightUnit, categories, detail, styleOrder]);
 
   const changeUnit = (next: WeightUnit) => {
     setWeightUnit(next);
@@ -137,14 +146,27 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
   const openDetail = (next: Detail) => {
     const view = next === detail ? null : next;
     setDetail(view);
-    setClientFilter(current => current.filter(cliente => inDetail(cliente, view)));
+    setColumnFilters(current => ({ ...current, cliente: current.cliente.filter(cliente => inDetail(cliente, view)) }));
+    setExpanded(new Set());
   };
-  const toggleClient = (cliente: string) => setCollapsed(current => {
+  const changeDimension = (next: Dimension) => { setDimension(next); setExpanded(new Set()); setFilterAnchor(null); };
+  const toggleClient = (key: string) => setExpanded(current => {
     const next = new Set(current);
-    if (next.has(cliente)) next.delete(cliente); else next.add(cliente);
+    if (next.has(key)) next.delete(key); else next.add(key);
     return next;
   });
-  const allCollapsed = report.clientGroups.length > 0 && report.clientGroups.every(group => collapsed.has(group.cliente));
+  const allCollapsed = report.clientGroups.every(group => !expanded.has(group.cliente));
+  const dimensionLabel = dimension === 'talla' ? 'Talla' : 'Nombre cliente';
+  // Opciones del filtro: valores de la vista actual, sin aplicar el filtro de la propia columna.
+  const filterOptions = useMemo(() => {
+    if (detail === null) return [];
+    const values = items.filter(item => (detail === 'todos' || (categories[item.nombreCliente] ?? 'sin') === detail)
+      && (dimension === 'cliente' || !columnFilters.cliente.length || columnFilters.cliente.includes(item.nombreCliente))
+      && (dimension === 'talla' || !columnFilters.talla.length || columnFilters.talla.includes(item.talla)))
+      .map(item => dimension === 'talla' ? item.talla : item.nombreCliente);
+    return Array.from(new Set(values)).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  }, [items, detail, categories, dimension, columnFilters]);
+  const activeFilter = columnFilters[dimension];
   const cell = (value: number | undefined) => value ? formatNumber(value) : '';
   const unitLabel = weightUnit === 'lbs' ? 'lb' : 'kg';
   const error = inventoryQuery.isError
@@ -200,14 +222,31 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
           <ToggleButton value="kg">Peso kilos</ToggleButton>
         </ToggleButtonGroup>
         {detail !== null && <>
-          <Autocomplete multiple disableCloseOnSelect size="small" options={allClients.filter(cliente => inDetail(cliente, detail))} value={clientFilter} onChange={(_event, value) => setClientFilter(value)} limitTags={2}
-            renderOption={(props, option, { selected }) => <li {...props}><Checkbox size="small" checked={selected} sx={{ mr: 1, p: .25 }} />{option}</li>}
-            renderInput={params => <TextField {...params} placeholder={clientFilter.length ? '' : 'Todos los clientes'} label="Nombre cliente" />} sx={{ minWidth: 220, flex: '1 1 260px', maxWidth: 420 }} />
-          <Button size="small" sx={{ whiteSpace: 'nowrap' }} disabled={!report.clientGroups.length} onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(report.clientGroups.map(group => group.cliente)))}>{allCollapsed ? 'Expandir todo' : 'Contraer todo'}</Button>
+          <ToggleButtonGroup size="small" exclusive value={dimension} aria-label="Agrupar detalle por" onChange={(_event, next: Dimension | null) => { if (next) changeDimension(next); }}>
+            <ToggleButton value="cliente">Cliente</ToggleButton>
+            <ToggleButton value="talla">Talla</ToggleButton>
+          </ToggleButtonGroup>
+          <Button size="small" sx={{ whiteSpace: 'nowrap' }} disabled={!report.clientGroups.length} onClick={() => setExpanded(allCollapsed ? new Set(report.clientGroups.map(group => group.cliente)) : new Set())}>{allCollapsed ? 'Expandir todo' : 'Contraer todo'}</Button>
+          {(columnFilters.cliente.length > 0 || columnFilters.talla.length > 0) && <Button size="small" color="inherit" sx={{ whiteSpace: 'nowrap' }} onClick={() => setColumnFilters({ cliente: [], talla: [] })}>
+            Quitar filtros ({[columnFilters.cliente.length && `${columnFilters.cliente.length} ${columnFilters.cliente.length === 1 ? 'cliente' : 'clientes'}`, columnFilters.talla.length && `${columnFilters.talla.length} ${columnFilters.talla.length === 1 ? 'talla' : 'tallas'}`].filter(Boolean).join(', ')})
+          </Button>}
         </>}
       </Stack>
 
       {error && <Alert severity="error" action={<Button color="inherit" onClick={() => void inventoryQuery.refetch()}>Reintentar</Button>}>{error}</Alert>}
+
+      <Popover open={Boolean(filterAnchor)} anchorEl={filterAnchor} onClose={() => setFilterAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
+        <Stack spacing={1.25} sx={{ width: 380, maxWidth: 'calc(100vw - 32px)', p: 1.5 }}>
+          <Typography variant="subtitle2" fontWeight={800}>Filtrar: {dimensionLabel}</Typography>
+          <Autocomplete multiple disableCloseOnSelect size="small" options={filterOptions} value={activeFilter} onChange={(_event, value) => setColumnFilters(current => ({ ...current, [dimension]: value }))} limitTags={3}
+            renderOption={(props, option, { selected }) => <li {...props}><Checkbox size="small" checked={selected} sx={{ mr: 1, p: .25 }} />{option}</li>}
+            renderInput={params => <TextField {...params} placeholder={activeFilter.length ? '' : `Buscar ${dimension === 'talla' ? 'talla' : 'cliente'}`} autoFocus />} />
+          <Stack direction="row" justifyContent="space-between" alignItems="center">
+            <Typography variant="caption" color="text.secondary">{activeFilter.length ? `${activeFilter.length} seleccionados` : 'Todos los valores'}</Typography>
+            {activeFilter.length > 0 && <Button size="small" onClick={() => setColumnFilters(current => ({ ...current, [dimension]: [] }))}>Limpiar</Button>}
+          </Stack>
+        </Stack>
+      </Popover>
 
       <TableContainer component={Paper} elevation={0} sx={{ border: 1, borderColor: 'divider', flex: 1, minHeight: 0 }}>
         {inventoryQuery.isLoading ? <Box sx={{ minHeight: 280, display: 'grid', placeItems: 'center' }}><CircularProgress /></Box>
@@ -234,22 +273,28 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
                 </TableRow>
               </TableBody>
             </Table>)
-          : report.clientGroups.length === 0 ? <Stack sx={{ minHeight: 280 }} alignItems="center" justifyContent="center" spacing={1} color="text.secondary"><Inventory2OutlinedIcon sx={{ fontSize: 42 }} /><Typography>{`No hay clientes con inventario en ${detailLabel(detail)}.`}</Typography></Stack>
+          : report.clientGroups.length === 0 ? <Stack sx={{ minHeight: 280 }} alignItems="center" justifyContent="center" spacing={1} color="text.secondary"><Inventory2OutlinedIcon sx={{ fontSize: 42 }} /><Typography>{activeFilter.length || columnFilters.cliente.length || columnFilters.talla.length ? 'No hay resultados para los filtros seleccionados.' : `No hay inventario en ${detailLabel(detail)}.`}</Typography>{(columnFilters.cliente.length > 0 || columnFilters.talla.length > 0) && <Button size="small" onClick={() => setColumnFilters({ cliente: [], talla: [] })}>Quitar filtros</Button>}</Stack>
           : <Table stickyHeader size="small" sx={{ borderCollapse: 'separate', borderSpacing: 0, '& td': BORDER }}>
             <TableHead><TableRow>
-              <TableCell sx={{ ...HEADER_SX, position: 'sticky', left: 0, zIndex: 4, minWidth: CLIENT_W, maxWidth: CLIENT_W }}>Nombre cliente</TableCell>
+              <TableCell sx={{ ...HEADER_SX, position: 'sticky', left: 0, zIndex: 4, minWidth: CLIENT_W, maxWidth: CLIENT_W }}>
+                <Stack direction="row" alignItems="center" spacing={.25}><span>{dimensionLabel}</span>
+                  <Tooltip title={`Filtrar ${dimension === 'talla' ? 'tallas' : 'clientes'}`}><IconButton size="small" color={activeFilter.length ? 'primary' : 'default'} onClick={event => setFilterAnchor(event.currentTarget)} aria-label={`Filtrar ${dimensionLabel}`} sx={{ p: .4 }}><FilterListIcon sx={{ fontSize: 17 }} /></IconButton></Tooltip>
+                  {activeFilter.length > 0 && <Typography variant="caption" color="primary" fontWeight={800}>({activeFilter.length})</Typography>}
+                </Stack>
+              </TableCell>
               <TableCell sx={{ ...HEADER_SX, position: 'sticky', left: CLIENT_W, zIndex: 4, minWidth: AGE_W }}>Antigüedad</TableCell>
               {report.estilos.map(estilo => <TableCell key={estilo} align="right" sx={{ ...HEADER_SX, minWidth: 110 }}>{estilo}</TableCell>)}
               <TableCell align="right" sx={{ ...HEADER_SX, minWidth: 120 }}>Gran total</TableCell>
             </TableRow></TableHead>
             <TableBody>
               {report.clientGroups.map(group => {
-                const isCollapsed = collapsed.has(group.cliente);
-                const color = PT_CATEGORY_COLORS[bucketOf(group.cliente)];
+                const isCollapsed = !expanded.has(group.cliente);
+                // Por talla no hay categoría propia: se usa la de la tarjeta abierta.
+                const color = PT_CATEGORY_COLORS[dimension === 'talla' ? (detail === 'todos' ? 'sin' : detail) : bucketOf(group.cliente)];
                 const clientCell = (rowSpan: number) => <TableCell rowSpan={rowSpan} sx={{ position: 'sticky', left: 0, zIndex: 1, bgcolor: color.soft, borderLeft: `4px solid ${color.border}`, verticalAlign: 'top', fontWeight: 700, minWidth: CLIENT_W, maxWidth: CLIENT_W }}>
                   <Stack direction="row" alignItems="flex-start" spacing={.25}>
                     <IconButton size="small" sx={{ p: 0, mt: '-1px' }} aria-label={isCollapsed ? `Expandir ${group.cliente}` : `Contraer ${group.cliente}`} onClick={() => toggleClient(group.cliente)}>{isCollapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}</IconButton>
-                    <Box component="span">{group.cliente}{detail === 'todos' && <Typography component="span" variant="caption" sx={{ display: 'block', fontWeight: 600, color: color.text }}>{bucketLabel(bucketOf(group.cliente))}</Typography>}</Box>
+                    <Box component="span">{group.cliente}{detail === 'todos' && dimension === 'cliente' && <Typography component="span" variant="caption" sx={{ display: 'block', fontWeight: 600, color: color.text }}>{bucketLabel(bucketOf(group.cliente))}</Typography>}</Box>
                   </Stack>
                 </TableCell>;
                 return <Fragment key={group.cliente}>
