@@ -72,18 +72,18 @@ async function getPeelingGoal(key: string): Promise<number | null> {
   return typeof goal === 'number' && Number.isFinite(goal) && goal > 0 ? goal : null;
 }
 
-export async function savePeelingDailyGoal(goal: number): Promise<void> {
-  return savePeelingGoal(PEELING_DAILY_GOAL, goal);
+export async function savePeelingDailyGoal(goal: number, hoursGoal?: number): Promise<void> {
+  return savePeelingGoal(PEELING_DAILY_GOAL, goal, hoursGoal);
 }
 
-export async function savePeelingMonthlyGoal(goal: number): Promise<void> {
-  return savePeelingGoal(PEELING_MONTHLY_GOAL, goal);
+export async function savePeelingMonthlyGoal(goal: number, hoursGoal?: number): Promise<void> {
+  return savePeelingGoal(PEELING_MONTHLY_GOAL, goal, hoursGoal);
 }
 
-async function savePeelingGoal(key: string, goal: number): Promise<void> {
+async function savePeelingGoal(key: string, goal: number, hoursGoal?: number): Promise<void> {
   await (await getAuthPool()).request()
     .input('key', sql.NVarChar(80), key)
-    .input('value', sql.NVarChar(sql.MAX), JSON.stringify({ goal }))
+    .input('value', sql.NVarChar(sql.MAX), JSON.stringify({ goal, ...(hoursGoal !== undefined ? { hoursGoal } : {}) }))
     .query(`
       MERGE dbo.dashboard_configuracion_compartida WITH (HOLDLOCK) AS target
       USING (SELECT @key AS clave) AS source ON target.clave = source.clave
@@ -132,4 +132,20 @@ export async function getPtStyleOrder(): Promise<string[]> {
 
 export async function savePtStyleOrder(order: string[]): Promise<void> {
   return saveSharedOrder(PT_STYLE_ORDER_KEY, order);
+}
+
+export async function getPeelingDailyHoursGoal(): Promise<number> {
+  return getPeelingHoursGoal(PEELING_DAILY_GOAL, 8);
+}
+
+export async function getPeelingMonthlyHoursGoal(): Promise<number> {
+  return getPeelingHoursGoal(PEELING_MONTHLY_GOAL, 232);
+}
+
+async function getPeelingHoursGoal(key: string, defaultGoal: number): Promise<number> {
+  const result = await (await getAuthPool()).request()
+    .input('key', sql.NVarChar(80), key)
+    .query<{ valor: string }>('SELECT valor FROM dbo.dashboard_configuracion_compartida WHERE clave = @key');
+  const value = result.recordset[0]?.valor ? JSON.parse(result.recordset[0].valor) : null;
+  return typeof value?.hoursGoal === 'number' && Number.isFinite(value.hoursGoal) && value.hoursGoal > 0 ? value.hoursGoal : defaultGoal;
 }

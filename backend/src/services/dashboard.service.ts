@@ -677,11 +677,13 @@ export async function getPeladoTiempoReal(): Promise<PeladoLiveResponse> {
 /* ------------------------------------------------------------------ */
 
 export async function getPeladoLibrasHoy(): Promise<PeladoLibrasHoyResponse> {
-  const [catalogRows, rows, transcurridoRows, ritmoRows] = await Promise.all([
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const [catalogRows, rows, transcurridoRows, ritmoRows, plantHours] = await Promise.all([
     runStbQuery(PELADO_LIBRAS_HOY_ESTILOS_QUERY, []),
     runStbQuery(PELADO_LIBRAS_HOY_QUERY, []),
     runStbQuery(PELADO_MINUTOS_TRANSCURRIDOS_HOY_QUERY, []),
     runStbQuery(PELADO_RITMO_ULTIMA_HORA_QUERY, []),
+    getPeladoHorasTrabajadasPorDia({ fechaInicial: today, fechaFinal: today }),
   ]);
   if (catalogRows.length === 0) {
     catalogRows.push(...(await runStbQuery(PELADO_LIBRAS_HOY_ESTILOS_FALLBACK_QUERY, [])));
@@ -715,6 +717,7 @@ export async function getPeladoLibrasHoy(): Promise<PeladoLibrasHoyResponse> {
     estilos,
     total,
     librasPorHoraPromedio,
+    horasTrabajadas: plantHours.get(today) ?? 0,
     ritmoUltimaHora: {
       libras: round2(pickNumber(ritmoRows[0] ?? {}, 'Libras')),
       desde: pickString(ritmoRows[0] ?? {}, 'Desde'),

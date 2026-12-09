@@ -182,6 +182,7 @@ export interface PeladoLibrasHoyResponse {
   actualizado: string;
   estilos: PeladoLibrasHoyEstilo[];
   total: number;
+  horasTrabajadas: number;
   librasPorHoraPromedio: number;
   /** Producción real de todo el equipo en los últimos 60 minutos, sin extrapolar. */
   ritmoUltimaHora: { libras: number; desde: string; hasta: string };

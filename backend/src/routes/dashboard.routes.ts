@@ -10,9 +10,9 @@ import * as procesos from '../controllers/procesos.controller';
 import { asyncHandler } from '../middleware/errorHandler';
 import { requirePermission } from '../middleware/sessionAuth';
 import { getUserPreference, saveUserPreference } from '../services/user-preferences.service';
-import { getIqfClientOrder, saveIqfClientOrder, getPeelingMonthlyGoal, savePeelingMonthlyGoal, getPeelingDailyGoal, savePeelingDailyGoal, getClassifiedSizeOrder, getClassifiedSizes, saveClassifiedSizeOrder } from '../services/shared-config.service';
+import { getIqfClientOrder, saveIqfClientOrder, getPeelingDailyHoursGoal, getPeelingMonthlyHoursGoal, getPeelingMonthlyGoal, savePeelingMonthlyGoal, getPeelingDailyGoal, savePeelingDailyGoal, getClassifiedSizeOrder, getClassifiedSizes, saveClassifiedSizeOrder } from '../services/shared-config.service';
 
-import { getPeladoWorkdays, getPeladoPorEstilo } from '../services/dashboard.service';
+import { getPeladoWorkdays, getPeladoPorEstiloDia, getPeladoPorEstilo } from '../services/dashboard.service';
 
 import { getCachedProcessSummary } from '../services/process-summary.service';
 
@@ -162,7 +162,8 @@ router.get('/pelado-orden-tallas', pelado, asyncHandler(async (_req, res) => {
 }));
 router.get('/pelado-tiempo-real', pelado, asyncHandler(controller.getPeladoTiempoReal));
 router.get('/pelado-meta-diaria', pelado, asyncHandler(async (_req, res) => {
-  res.json({ goal: await getPeelingDailyGoal() });
+  const [goal, hoursGoal] = await Promise.all([getPeelingDailyGoal(), getPeelingDailyHoursGoal()]);
+  res.json({ goal, hoursGoal });
 }));
 router.put('/pelado-meta-diaria', pelado, requirePermission('definir_meta_pelado'), asyncHandler(async (req, res) => {
   const goal: unknown = req.body?.goal;
@@ -170,11 +171,17 @@ router.put('/pelado-meta-diaria', pelado, requirePermission('definir_meta_pelado
     res.status(400).json({ error: 'La meta debe ser mayor que cero y no superar 1,000,000,000 lbs.' });
     return;
   }
-  await savePeelingDailyGoal(goal);
-  res.json({ goal });
+  const hoursGoal: unknown = req.body?.hoursGoal ?? await getPeelingDailyHoursGoal();
+  if (typeof hoursGoal !== 'number' || !Number.isFinite(hoursGoal) || hoursGoal <= 0 || hoursGoal > 24) {
+    res.status(400).json({ error: 'La meta de horas debe ser mayor que cero y no superar 24 horas.' });
+    return;
+  }
+  await savePeelingDailyGoal(goal, hoursGoal);
+  res.json({ goal, hoursGoal });
 }));
 router.get('/pelado-meta-mensual', pelado, asyncHandler(async (_req, res) => {
-  res.json({ goal: await getPeelingMonthlyGoal() });
+  const [goal, hoursGoal] = await Promise.all([getPeelingMonthlyGoal(), getPeelingMonthlyHoursGoal()]);
+  res.json({ goal, hoursGoal });
 }));
 router.put('/pelado-meta-mensual', pelado, requirePermission('definir_meta_pelado'), asyncHandler(async (req, res) => {
   const goal: unknown = req.body?.goal;
@@ -182,8 +189,13 @@ router.put('/pelado-meta-mensual', pelado, requirePermission('definir_meta_pelad
     res.status(400).json({ error: 'La meta debe ser mayor que cero y no superar 1,000,000,000 lbs.' });
     return;
   }
-  await savePeelingMonthlyGoal(goal);
-  res.json({ goal });
+  const hoursGoal: unknown = req.body?.hoursGoal ?? await getPeelingMonthlyHoursGoal();
+  if (typeof hoursGoal !== 'number' || !Number.isFinite(hoursGoal) || hoursGoal <= 0 || hoursGoal > 744) {
+    res.status(400).json({ error: 'La meta de horas debe ser mayor que cero y no superar 744 horas.' });
+    return;
+  }
+  await savePeelingMonthlyGoal(goal, hoursGoal);
+  res.json({ goal, hoursGoal });
 }));
 router.get('/pelado-dias-trabajados', pelado, asyncHandler(async (req, res) => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -197,9 +209,11 @@ router.get('/pelado-dias-trabajados', pelado, asyncHandler(async (req, res) => {
 }));
 router.get('/pelado-libras-mes', pelado, asyncHandler(async (req, res) => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  res.json(await withTtlCache(`pelado-libras-mes:scope-v1:${today}`, 60_000, async () => {
-    const rows = await getPeladoPorEstilo({ fechaInicial: `${today.slice(0, 7)}-01`, fechaFinal: today });
-    return { mes: today.slice(0, 7), total: rows.reduce((total, row) => total + row.libras, 0) };
+  res.json(await withTtlCache(`pelado-libras-mes:scope-v2:${today}`, 60_000, async () => {
+    const rows = await getPeladoPorEstiloDia({ fechaInicial: `${today.slice(0, 7)}-01`, fechaFinal: today });
+    // Each style repeats the plant hours for its date; count each date once.
+    const hoursByDay = new Map(rows.map(row => [row.periodo, row.horasTrabajadas ?? 0]));
+    return { mes: today.slice(0, 7), total: rows.reduce((total, row) => total + row.libras, 0), hours: Array.from(hoursByDay.values()).reduce((sum, hours) => sum + hours, 0) };
   }, req.query.refresh === 'true'));
 }));
 router.get('/pelado-libras-hoy', pelado, asyncHandler(controller.getPeladoLibrasHoy));

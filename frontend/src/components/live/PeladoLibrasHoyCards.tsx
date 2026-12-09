@@ -165,7 +165,7 @@ export default function PeladoLibrasHoyCards({ canEditGoal }: { canEditGoal: boo
     <Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, gap: 1, mb: 1.5 }}>
         <PeladoMetaMensual canEdit={canEditGoal} />
-        <PeladoMetaDiaria canEdit={canEditGoal} total={data?.total ?? 0} loading={isLoading} unavailable={isError || !data} />
+        <PeladoMetaDiaria hours={data?.horasTrabajadas} canEdit={canEditGoal} total={data?.total ?? 0} loading={isLoading} unavailable={isError || !data} />
       </Box>
       <Stack direction="row" alignItems="center" spacing={0.75} mb={0.9} flexWrap="wrap" useFlexGap>
         <ContentCutOutlinedIcon color="primary" sx={{ fontSize: 16 }} />

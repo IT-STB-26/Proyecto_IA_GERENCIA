@@ -183,6 +183,7 @@ export interface PeladoLibrasHoyResponse {
   actualizado: string; // ISO timestamp de la lectura
   estilos: PeladoLibrasHoyEstilo[];
   total: number;
+  horasTrabajadas: number;
   librasPorHoraPromedio: number;
   /** Producción real de todo el equipo en los últimos 60 minutos. */
   ritmoUltimaHora: { libras: number; desde: string; hasta: string };
