@@ -53,7 +53,7 @@ export default function PeladoMetaDiaria({ total, loading, unavailable, canEdit,
         <FlagOutlinedIcon sx={{ fontSize: 18, color: reached && !unavailable ? 'success.main' : 'primary.main' }} />
         <Box sx={{ flex: 1, minWidth: 0, alignSelf: 'stretch', display: 'flex', flexDirection: 'column' }}>
           <Stack direction="row" justifyContent="space-between" alignItems="baseline" useFlexGap flexWrap="wrap" gap={0.5}>
-            <Typography variant="caption" fontWeight={800}>Meta {period}{goal ? ` · ${formatValue(goal)} lbs` : ''}</Typography>
+            <Typography variant="caption" fontWeight={800}>Meta {period}{period === 'mensual' ? ' lbs peladas' : ''}{goal ? ` · ${formatValue(goal)} lbs` : ''}</Typography>
             <Typography variant="caption" color={reached && !unavailable ? 'success.main' : 'text.secondary'} fontWeight={700} aria-live="polite">
               {isLoading ? 'Cargando meta…' : isError ? 'No se pudo cargar la meta' : !goal ? (canEdit ? 'Define tu objetivo en libras' : 'Meta pendiente de definir') : loading ? 'Cargando producción…' : unavailable ? 'Producción no disponible' : `${percent.toLocaleString('es-HN', { maximumFractionDigits: 1 })}% · ${reached ? '¡Meta alcanzada!' : `Faltan ${formatValue(Math.max(0, goal - total))} lbs`}`}
             </Typography>
@@ -66,14 +66,14 @@ export default function PeladoMetaDiaria({ total, loading, unavailable, canEdit,
             </Typography>}
           </Stack>}
           {<Box sx={{ mt: 'auto', pt: 0.75 }}>
-            <Typography variant="caption" fontWeight={800} display="block">Meta de horas · {hoursGoal !== undefined ? `${hoursGoal.toLocaleString('es-HN', { maximumFractionDigits: 2 })} h de planta` : '—'}</Typography>
+            <Typography variant="caption" fontWeight={800} display="block">{period === 'mensual' ? 'Meta mensual hrs pelado' : 'Meta de horas'} · {hoursGoal !== undefined ? `${hoursGoal.toLocaleString('es-HN', { maximumFractionDigits: 2 })} h` : '—'}</Typography>
             <Typography variant="caption" color="text.secondary" display="block">
               {isLoading || loading ? 'Cargando horas…' : isError || unavailable || remainingHours === null ? 'Horas no disponibles' : `${hoursPercent.toLocaleString('es-HN', { maximumFractionDigits: 1 })}% · ${hours!.toLocaleString('es-HN', { maximumFractionDigits: 2 })} h trabajadas · ${remainingHours.toLocaleString('es-HN', { maximumFractionDigits: 2 })} h restantes`}
             </Typography>
             <LinearProgress
               variant="determinate"
               value={hoursProgress}
-              aria-label={`Avance de la meta ${period} de horas de planta`}
+              aria-label={`Avance de la meta ${period} de horas`}
               sx={{ mt: 0.5, mb: 0.75, height: 6, borderRadius: 4, bgcolor: 'action.hover', '& .MuiLinearProgress-bar': { borderRadius: 4, backgroundImage: 'linear-gradient(90deg, #dc2626 0%, #facc15 50%, #16a34a 100%)', backgroundSize: '100% 100%', clipPath: `inset(0 ${100 - hoursProgress}% 0 0 round 4px)`, transform: 'none !important', transition: 'clip-path 0.4s ease' }, '@media (prefers-reduced-motion: reduce)': { '& .MuiLinearProgress-bar': { transition: 'none' } } }}
             />
             {!isLoading && !isError && !loading && !unavailable && !!goal && remainingHours !== null && <Typography variant="caption" fontWeight={700} display="block">
@@ -106,7 +106,7 @@ export default function PeladoMetaDiaria({ total, loading, unavailable, canEdit,
             const value = event.target.value.replace(/,/g, '');
             if (/^\d*(\.\d*)?$/.test(value)) setDraft(value.replace(/^0+(?=\d)/, ''));
           }} inputProps={{ inputMode: 'decimal' }} disabled={save.isPending} helperText="Ingresa una cantidad mayor que cero." />
-          {<TextField fullWidth size="small" label={`Meta ${period} en horas de planta`} type="number" value={hoursDraft} onChange={(event) => setHoursDraft(event.target.value)} inputProps={{ min: 0.01, max: period === 'mensual' ? 744 : 24, step: 'any', inputMode: 'decimal' }} disabled={save.isPending} helperText={period === 'mensual' ? 'Mayor que cero y hasta 744 horas. Valor inicial: 232 h.' : 'Mayor que cero y hasta 24 horas. Valor inicial: 8 h.'} sx={{ mt: 2 }} />}
+          {<TextField fullWidth size="small" label={`Meta ${period} en horas`} type="number" value={hoursDraft} onChange={(event) => setHoursDraft(event.target.value)} inputProps={{ min: 0.01, max: period === 'mensual' ? 744 : 24, step: 'any', inputMode: 'decimal' }} disabled={save.isPending} helperText={period === 'mensual' ? 'Mayor que cero y hasta 744 horas. Valor inicial: 232 h.' : 'Mayor que cero y hasta 24 horas. Valor inicial: 8 h.'} sx={{ mt: 2 }} />}
           {save.isError && <Alert severity="error" sx={{ mt: 1.5 }}>No se pudo guardar la meta. Intenta de nuevo.</Alert>}
         </DialogContent>
         <DialogActions sx={{ px: 2, pb: 2, pt: 1 }}><Button size="small" onClick={() => setOpen(false)} disabled={save.isPending}>Cancelar</Button><Button size="small" type="submit" variant="contained" disabled={!valid || save.isPending}>{save.isPending ? 'Guardando…' : 'Guardar meta'}</Button></DialogActions>
