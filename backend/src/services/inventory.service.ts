@@ -48,7 +48,8 @@ export async function getInventory({ includeWithoutOrder = false }: { includeWit
         i.TipoItem,
         CASE op.FkStatus WHEN 1 THEN 'DISPONIBLE' WHEN 2 THEN 'PENDIENTE'
           WHEN 3 THEN 'RETENIDO' WHEN 4 THEN 'CUARENTENADO' ELSE 'DESCONOCIDO' END AS Disponibilidad,
-        i.PesoKilos,
+        -- AV_Items.PesoKilos trae libras en los ítems con unidad LIBRAS; PesoLibras es fiable en ambas unidades.
+        CAST(i.PesoLibras AS decimal(18, 6)) / 2.2046 AS PesoKilos,
         s.Cantidad AS CantidadSerial
       FROM dbo.Seriales s
       INNER JOIN dbo.OrdenesProduccion op ON op.IdOrdenProduccion = s.FkOrdenProduccion
@@ -84,7 +85,8 @@ export async function getInventory({ includeWithoutOrder = false }: { includeWit
         i.TipoItem,
         CASE op.FkStatus WHEN 1 THEN 'DISPONIBLE' WHEN 2 THEN 'PENDIENTE'
           WHEN 3 THEN 'RETENIDO' WHEN 4 THEN 'CUARENTENADO' ELSE 'DESCONOCIDO' END AS Disponibilidad,
-        i.PesoKilos,
+        -- AV_Items.PesoKilos trae libras en los ítems con unidad LIBRAS; PesoLibras es fiable en ambas unidades.
+        CAST(i.PesoLibras AS decimal(18, 6)) / 2.2046 AS PesoKilos,
         1 AS CantidadSerial
       FROM dbo.Seriales s
       INNER JOIN dbo.SerialesSobrantes ss ON ss.FkSerial = s.IdSerial
