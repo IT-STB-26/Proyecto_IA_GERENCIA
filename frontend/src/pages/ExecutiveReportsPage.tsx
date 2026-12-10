@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import ColumnValueFilter from '../components/reports/ColumnValueFilter';
 import ExecutiveReportDetailDialog, { ExecutiveDetailSelection } from '../components/reports/ExecutiveReportDetailDialog';
 import { Alert, Box, Button, Chip, LinearProgress, Paper, Skeleton, Stack, Tab, Tabs, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
@@ -16,6 +17,9 @@ import { getDateFilterError, isValidIsoDate } from '../utils/dateFilters';
 import { formatPeriodo } from '../utils/format';
 
 type View = 'proceso' | 'proceso-cliente' | 'clientes';
+type DimensionKey = 'proceso' | 'cliente' | 'tipoCliente';
+/** Valores ocultos por columna, por pestaña. */
+type ColumnFilters = Record<View, Partial<Record<DimensionKey, string[]>>>;
 interface Row {
   proceso?: string;
   tipoCliente?: string;
@@ -35,11 +39,13 @@ const updatedLabel = (value: string) => {
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
   return `${dateLabel(day)} ${date.toLocaleTimeString('es-HN', { timeZone: 'America/Tegucigalpa' })}`;
 };
+const cellValue = (row: Row, key: DimensionKey) => row[key] || '—';
 const number = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default function ExecutiveReportsPage({ userId }: { userId: string }) {
   const [selection, setSelection] = useState<ExecutiveDetailSelection | null>(null);
   const [view, setView] = useState<View>('proceso');
+  const [columnFilters, setColumnFilters] = useState<ColumnFilters>({ proceso: {}, 'proceso-cliente': {}, clientes: {} });
   const { filters } = useFilters();
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
@@ -71,10 +77,24 @@ export default function ExecutiveReportsPage({ userId }: { userId: string }) {
     }
   };
   const data = query.data;
-  const rows = data?.rows[view] ?? [];
-  const dimensions: { key: 'proceso' | 'cliente' | 'tipoCliente'; label: string }[] = view === 'clientes'
-    ? [{ key: 'cliente', label: 'Cliente' }, { key: 'tipoCliente', label: 'Tipo de cliente' }]
+  // Por clientes se agrupa por tipo de cliente; el orden estable conserva el orden original dentro de cada tipo.
+  const allRows = useMemo(() => {
+    const source = data?.rows[view] ?? [];
+    return view === 'clientes' ? [...source].sort((a, b) => cellValue(a, 'tipoCliente').localeCompare(cellValue(b, 'tipoCliente'), 'es')) : source;
+  }, [data, view]);
+  const dimensions: { key: DimensionKey; label: string }[] = view === 'clientes'
+    ? [{ key: 'tipoCliente', label: 'Tipo de cliente' }, { key: 'cliente', label: 'Cliente' }]
     : [...(view === 'proceso-cliente' ? [{ key: 'tipoCliente' as const, label: 'Tipo de cliente' }] : []), { key: 'proceso', label: 'Proceso' }];
+  const hiddenByColumn = columnFilters[view];
+  const passes = (row: Row, except?: DimensionKey) => dimensions.every(({ key }) => key === except || !hiddenByColumn[key]?.includes(cellValue(row, key)));
+  const rows = allRows.filter(row => passes(row));
+  const filtered = rows.length !== allRows.length;
+  // Con filtros activos el total es la suma de las filas visibles (redondeo a 4 decimales para evitar ruido de punto flotante).
+  const totals = filtered ? Object.fromEntries(metrics.map(([key]) => [key, rows.reduce((sum, row) => sum + Math.round(row[key] * 10_000), 0) / 10_000])) as Record<typeof metrics[number][0], number> : data?.totals;
+  // Opciones de cada columna: valores de las filas que pasan los filtros de las demás columnas.
+  const optionsFor = (key: DimensionKey) => Array.from(new Set(allRows.filter(row => passes(row, key)).map(row => cellValue(row, key)))).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  const setHidden = (key: DimensionKey, hidden: string[]) => setColumnFilters(current => ({ ...current, [view]: { ...current[view], [key]: hidden } }));
+  const anyFilter = dimensions.some(({ key }) => hiddenByColumn[key]?.length);
   const openDetail = (row: Row) => {
     if (!data || dateError) return;
     setSelection({
@@ -109,26 +129,30 @@ export default function ExecutiveReportsPage({ userId }: { userId: string }) {
       </Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1} sx={{ px: { xs: 2, sm: 2.5 }, py: 2 }}>
         <Box><Typography fontWeight={800} sx={{ fontSize: { xs: 14, sm: 16 } }}>{viewTitle}</Typography><Typography variant="caption" color="text.secondary">Haz clic en una fila para ver su detalle · valores en libras</Typography></Box>
-        {data && !dateError && <Chip size="small" label={`${rows.length} ${rows.length === 1 ? 'registro' : 'registros'}`} sx={{ bgcolor: '#f1f5f9', color: '#64748b', fontSize: 11, fontWeight: 600, flexShrink: 0 }} />}
+        {data && !dateError && anyFilter && <Button size="small" onClick={() => setColumnFilters(current => ({ ...current, [view]: {} }))} sx={{ ml: 'auto', flexShrink: 0 }}>Quitar filtros</Button>}
+        {data && !dateError && <Chip size="small" label={filtered ? `${rows.length} de ${allRows.length} registros` : `${rows.length} ${rows.length === 1 ? 'registro' : 'registros'}`} sx={{ bgcolor: '#f1f5f9', color: '#64748b', fontSize: 11, fontWeight: 600, flexShrink: 0 }} />}
       </Stack>
       <Box sx={{ height: 2, bgcolor: '#edf2f7' }}>{query.isFetching && <LinearProgress sx={{ height: 2 }} />}</Box>
       <TableContainer sx={{ maxHeight: '60vh' }}><Table stickyHeader sx={{ minWidth: 950, '& th, & td': { px: 2, py: 1.75, borderColor: '#edf1f6' }, '& thead th': { bgcolor: '#f5f8fc', color: '#586b83', fontWeight: 700, fontSize: 11, py: 1.5 }, '& tbody td': { fontSize: 12.5 } }} aria-label="Detalle del reporte ejecutivo">
         <TableHead><TableRow>
           <TableCell>Fecha inicial</TableCell><TableCell>Fecha final</TableCell>
-          {dimensions.map(column => <TableCell key={column.key}>{column.label}</TableCell>)}
+          {dimensions.map(column => <TableCell key={column.key}>{data && !dateError
+            ? <ColumnValueFilter label={column.label} options={optionsFor(column.key)} hidden={hiddenByColumn[column.key] ?? []} onChange={hidden => setHidden(column.key, hidden)} />
+            : column.label}</TableCell>)}
           {metrics.map(([key, label]) => <TableCell key={key} align="right" sx={key === 'librasFinales' ? { color: '#0f766e !important', bgcolor: '#edf7f3 !important' } : undefined}>{label}</TableCell>)}
         </TableRow></TableHead>
         <TableBody>
           {query.isPending && !dateError && Array.from({ length: 4 }, (_, index) => <TableRow key={index}>{Array.from({ length: 2 + dimensions.length + metrics.length }, (_, column) => <TableCell key={column}><Skeleton /></TableCell>)}</TableRow>)}
           {!dateError && data && rows.map((row, index) => <TableRow key={index} hover tabIndex={0} aria-label={`Ver detalle de ${view === 'clientes' ? row.cliente : [row.proceso, view === 'proceso-cliente' ? row.tipoCliente : null].filter(Boolean).join(' · ')}`} onClick={() => openDetail(row)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openDetail(row); } }} sx={{ cursor: 'pointer', '&:focus-visible': { outline: '2px solid #164a8b', outlineOffset: -2 }, bgcolor: index % 2 ? '#fafcfe' : '#fff', '&:hover': { bgcolor: '#f0f6fc !important' } }}>
             <TableCell sx={{ whiteSpace: 'nowrap', color: 'text.secondary', fontSize: '11px !important' }}>{dateLabel(data.fechaInicial)}</TableCell><TableCell sx={{ whiteSpace: 'nowrap', color: 'text.secondary', fontSize: '11px !important' }}>{dateLabel(data.fechaFinal)}</TableCell>
-            {dimensions.map(column => <TableCell key={column.key} sx={{ fontWeight: column.key === 'tipoCliente' ? 500 : 700 }}>{column.key === 'tipoCliente' ? <Box component="span" sx={{ display: 'inline-block', px: 1, py: .4, borderRadius: 1, fontSize: 10, fontWeight: 700, bgcolor: row.tipoCliente === 'PROGRAMA' ? '#edf3fc' : row.tipoCliente === 'TERCERO' ? '#fff5e5' : '#f1eef8', color: row.tipoCliente === 'PROGRAMA' ? '#315f9b' : row.tipoCliente === 'TERCERO' ? '#9d6c20' : '#74608e', whiteSpace: 'normal', maxWidth: 240 }}>{row[column.key] || '—'}</Box> : row[column.key] || '—'}</TableCell>)}
+            {dimensions.map(column => <TableCell key={column.key} sx={{ fontWeight: column.key === 'tipoCliente' ? 500 : 700 }}>{column.key === 'tipoCliente' ? <Box component="span" sx={{ display: 'inline-block', px: 1, py: .4, borderRadius: 1, fontSize: 10, fontWeight: 700, bgcolor: row.tipoCliente === 'PROGRAMA' ? '#edf3fc' : row.tipoCliente === 'TERCERO' ? '#fff5e5' : '#f1eef8', color: row.tipoCliente === 'PROGRAMA' ? '#315f9b' : row.tipoCliente === 'TERCERO' ? '#9d6c20' : '#74608e', whiteSpace: 'normal', maxWidth: 240 }}>{cellValue(row, column.key)}</Box> : cellValue(row, column.key)}</TableCell>)}
             {metrics.map(([key]) => <TableCell key={key} align="right" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: key === 'librasFinales' ? 800 : 600, color: key === 'librasFinales' ? '#0f766e' : row[key] === 0 ? '#94a3b8' : 'text.primary', bgcolor: key === 'librasFinales' ? 'rgba(15,118,110,.035)' : undefined }}>{number(row[key])}</TableCell>)}
           </TableRow>)}
-          {!dateError && data && rows.length === 0 && <TableRow><TableCell colSpan={2 + dimensions.length + metrics.length} align="center" sx={{ py: '5rem !important' }}><Inventory2OutlinedIcon sx={{ fontSize: 36, color: '#b3c3d7', mb: 1 }} /><Typography fontWeight={700} variant="body2">Sin producción en este período</Typography><Typography variant="caption" color="text.secondary">Selecciona otras fechas en los filtros para consultar más registros.</Typography></TableCell></TableRow>}
+          {!dateError && data && allRows.length > 0 && rows.length === 0 && <TableRow><TableCell colSpan={2 + dimensions.length + metrics.length} align="center" sx={{ py: '4rem !important' }}><Typography fontWeight={700} variant="body2">No hay registros para los filtros seleccionados.</Typography><Button size="small" sx={{ mt: 1 }} onClick={() => setColumnFilters(current => ({ ...current, [view]: {} }))}>Quitar filtros</Button></TableCell></TableRow>}
+          {!dateError && data && allRows.length === 0 && <TableRow><TableCell colSpan={2 + dimensions.length + metrics.length} align="center" sx={{ py: '5rem !important' }}><Inventory2OutlinedIcon sx={{ fontSize: 36, color: '#b3c3d7', mb: 1 }} /><Typography fontWeight={700} variant="body2">Sin producción en este período</Typography><Typography variant="caption" color="text.secondary">Selecciona otras fechas en los filtros para consultar más registros.</Typography></TableCell></TableRow>}
           {!dateError && data && rows.length > 0 && <TableRow sx={{ position: 'sticky', bottom: 0, zIndex: 1, '& td': { bgcolor: '#eaf0f8', fontWeight: 800, borderTop: '2px solid #d4dfed', py: 2 } }}>
-            <TableCell colSpan={2 + dimensions.length}><Typography sx={{ fontSize: 12, fontWeight: 800, color: '#164a8b' }}>TOTAL DEL PERÍODO</Typography></TableCell>
-            {metrics.map(([key]) => <TableCell key={key} align="right" sx={{ fontVariantNumeric: 'tabular-nums', color: key === 'librasFinales' ? '#0f766e' : '#164a8b' }}>{number(data.totals[key])}</TableCell>)}
+            <TableCell colSpan={2 + dimensions.length}><Typography sx={{ fontSize: 12, fontWeight: 800, color: '#164a8b' }}>{filtered ? 'TOTAL FILTRADO' : 'TOTAL DEL PERÍODO'}</Typography></TableCell>
+            {metrics.map(([key]) => <TableCell key={key} align="right" sx={{ fontVariantNumeric: 'tabular-nums', color: key === 'librasFinales' ? '#0f766e' : '#164a8b' }}>{number(totals?.[key] ?? 0)}</TableCell>)}
           </TableRow>}
         </TableBody>
       </Table></TableContainer>
