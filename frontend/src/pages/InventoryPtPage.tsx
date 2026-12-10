@@ -19,7 +19,7 @@ import { PT_CATEGORIES, PT_CATEGORY_COLORS, PT_CATEGORY_LABELS, PtCategory } fro
 import PtClientCategoriesDialog from '../components/PtClientCategoriesDialog';
 import PtStyleOrderDialog from '../components/PtStyleOrderDialog';
 
-type InventoryItem = { nombreCliente: string; talla: string; estiloFinal: string; fechaProduccion: string; pesoKilos: number; cantidadSerial: number };
+type InventoryItem = { nombreCliente: string; nombreClientePrincipal: string; talla: string; estiloFinal: string; fechaProduccion: string; pesoKilos: number; cantidadSerial: number };
 type PtResponse = { items: InventoryItem[]; categories: Record<string, PtCategory>; styleOrder?: string[] };
 /** Columna del resumen y card: una categoría o los clientes sin categoría. */
 type Bucket = PtCategory | 'sin';
@@ -30,10 +30,12 @@ type AgeAverage = { weightedDays: number; weight: number };
 type AgeRow = { label: string; order: number; values: Map<string, number>; total: number };
 /** Agrupación de las filas del detalle. */
 type Dimension = 'cliente' | 'talla';
-type ClientGroup = { cliente: string; ages: AgeRow[]; values: Map<string, number>; total: number; age: AgeAverage };
+/** `cliente` es la llave del grupo; `label` lo que se muestra (cliente principal o talla). */
+type ClientGroup = { cliente: string; label: string; bucket: Bucket; ages: AgeRow[]; values: Map<string, number>; total: number; age: AgeAverage };
 
 const UNIT_KEY = 'inventory-pt-unit';
 const INVENTORY_REFRESH_MS = 5 * 60_000;
+const PT_BUCKET_ORDER: Bucket[] = [...PT_CATEGORIES, 'sin'];
 const bucketLabel = (bucket: Bucket) => bucket === 'sin' ? 'Sin categoría' : PT_CATEGORY_LABELS[bucket];
 const detailLabel = (detail: Exclude<Detail, null>) => detail === 'todos' ? 'Todos los clientes' : bucketLabel(detail);
 const formatNumber = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -110,18 +112,22 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
   const report = useMemo(() => {
     const today = todayInHonduras();
     const visible = detail === null ? [] : items.filter(item => (detail === 'todos' || (categories[item.nombreCliente] ?? 'sin') === detail)
-      && (!columnFilters.cliente.length || columnFilters.cliente.includes(item.nombreCliente))
+      && (!columnFilters.cliente.length || columnFilters.cliente.includes(item.nombreClientePrincipal))
       && (!columnFilters.talla.length || columnFilters.talla.includes(item.talla)));
-    const keyOf = (item: InventoryItem) => dimension === 'talla' ? item.talla : item.nombreCliente;
+    // Las tablas muestran el cliente principal, pero la categoría sigue siendo la del cliente:
+    // un principal con clientes en varias categorías aparece una vez por categoría.
+    const bucketFor = (item: InventoryItem): Bucket => categories[item.nombreCliente] ?? 'sin';
+    const labelOf = (item: InventoryItem) => dimension === 'talla' ? item.talla : item.nombreClientePrincipal;
+    const keyOf = (item: InventoryItem) => dimension === 'talla' ? item.talla : `${item.nombreClientePrincipal}\u0000${bucketFor(item)}`;
     const estilos = sortStyles(visible.map(item => item.estiloFinal), styleOrder);
-    const groups = new Map<string, { ages: Map<string, AgeRow>; values: Map<string, number>; total: number; age: AgeAverage }>();
+    const groups = new Map<string, { label: string; bucket: Bucket; ages: Map<string, AgeRow>; values: Map<string, number>; total: number; age: AgeAverage }>();
     const totals = new Map<string, number>();
     const totalAge: AgeAverage = { weightedDays: 0, weight: 0 };
     let grandTotal = 0;
     for (const item of visible) {
       const value = convertKilograms(item.pesoKilos, weightUnit);
       const age = inventoryAge(item.fechaProduccion, today);
-      const group = groups.get(keyOf(item)) ?? { ages: new Map(), values: new Map(), total: 0, age: { weightedDays: 0, weight: 0 } };
+      const group = groups.get(keyOf(item)) ?? { label: labelOf(item), bucket: bucketFor(item), ages: new Map(), values: new Map(), total: 0, age: { weightedDays: 0, weight: 0 } };
       const row = group.ages.get(age.label) ?? { label: age.label, order: age.order, values: new Map(), total: 0 };
       add(row.values, item.estiloFinal, value); row.total += value;
       add(group.values, item.estiloFinal, value); group.total += value;
@@ -134,8 +140,8 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
       groups.set(keyOf(item), group);
     }
     const clientGroups: ClientGroup[] = Array.from(groups.entries())
-      .map(([cliente, group]) => ({ cliente, values: group.values, total: group.total, age: group.age, ages: Array.from(group.ages.values()).sort((a, b) => b.order - a.order) }))
-      .sort((a, b) => a.cliente.localeCompare(b.cliente, 'es', { numeric: true }));
+      .map(([cliente, group]) => ({ cliente, label: group.label, bucket: group.bucket, values: group.values, total: group.total, age: group.age, ages: Array.from(group.ages.values()).sort((a, b) => b.order - a.order) }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'es', { numeric: true }) || PT_BUCKET_ORDER.indexOf(a.bucket) - PT_BUCKET_ORDER.indexOf(b.bucket));
     return { estilos, clientGroups, totals, grandTotal, totalAge };
   }, [items, columnFilters, dimension, weightUnit, categories, detail, styleOrder]);
 
@@ -146,7 +152,8 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
   const openDetail = (next: Detail) => {
     const view = next === detail ? null : next;
     setDetail(view);
-    setColumnFilters(current => ({ ...current, cliente: current.cliente.filter(cliente => inDetail(cliente, view)) }));
+    const principals = new Set(items.filter(item => inDetail(item.nombreCliente, view)).map(item => item.nombreClientePrincipal));
+    setColumnFilters(current => ({ ...current, cliente: current.cliente.filter(principal => principals.has(principal)) }));
     setExpanded(new Set());
   };
   const changeDimension = (next: Dimension) => { setDimension(next); setExpanded(new Set()); setFilterAnchor(null); };
@@ -156,14 +163,14 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
     return next;
   });
   const allCollapsed = report.clientGroups.every(group => !expanded.has(group.cliente));
-  const dimensionLabel = dimension === 'talla' ? 'Talla' : 'Nombre cliente';
+  const dimensionLabel = dimension === 'talla' ? 'Talla' : 'Cliente principal';
   // Opciones del filtro: valores de la vista actual, sin aplicar el filtro de la propia columna.
   const filterOptions = useMemo(() => {
     if (detail === null) return [];
     const values = items.filter(item => (detail === 'todos' || (categories[item.nombreCliente] ?? 'sin') === detail)
-      && (dimension === 'cliente' || !columnFilters.cliente.length || columnFilters.cliente.includes(item.nombreCliente))
+      && (dimension === 'cliente' || !columnFilters.cliente.length || columnFilters.cliente.includes(item.nombreClientePrincipal))
       && (dimension === 'talla' || !columnFilters.talla.length || columnFilters.talla.includes(item.talla)))
-      .map(item => dimension === 'talla' ? item.talla : item.nombreCliente);
+      .map(item => dimension === 'talla' ? item.talla : item.nombreClientePrincipal);
     return Array.from(new Set(values)).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
   }, [items, detail, categories, dimension, columnFilters]);
   const activeFilter = columnFilters[dimension];
@@ -290,11 +297,11 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
               {report.clientGroups.map(group => {
                 const isCollapsed = !expanded.has(group.cliente);
                 // Por talla no hay categoría propia: se usa la de la tarjeta abierta.
-                const color = PT_CATEGORY_COLORS[dimension === 'talla' ? (detail === 'todos' ? 'sin' : detail) : bucketOf(group.cliente)];
+                const color = PT_CATEGORY_COLORS[dimension === 'talla' ? (detail === 'todos' ? 'sin' : detail) : group.bucket];
                 const clientCell = (rowSpan: number) => <TableCell rowSpan={rowSpan} sx={{ position: 'sticky', left: 0, zIndex: 1, bgcolor: color.soft, borderLeft: `4px solid ${color.border}`, verticalAlign: 'top', fontWeight: 700, minWidth: CLIENT_W, maxWidth: CLIENT_W }}>
                   <Stack direction="row" alignItems="flex-start" spacing={.25}>
-                    <IconButton size="small" sx={{ p: 0, mt: '-1px' }} aria-label={isCollapsed ? `Expandir ${group.cliente}` : `Contraer ${group.cliente}`} onClick={() => toggleClient(group.cliente)}>{isCollapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}</IconButton>
-                    <Box component="span">{group.cliente}{detail === 'todos' && dimension === 'cliente' && <Typography component="span" variant="caption" sx={{ display: 'block', fontWeight: 600, color: color.text }}>{bucketLabel(bucketOf(group.cliente))}</Typography>}</Box>
+                    <IconButton size="small" sx={{ p: 0, mt: '-1px' }} aria-label={isCollapsed ? `Expandir ${group.label}` : `Contraer ${group.label}`} onClick={() => toggleClient(group.cliente)}>{isCollapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}</IconButton>
+                    <Box component="span">{group.label}{detail === 'todos' && dimension === 'cliente' && <Typography component="span" variant="caption" sx={{ display: 'block', fontWeight: 600, color: color.text }}>{bucketLabel(group.bucket)}</Typography>}</Box>
                   </Stack>
                 </TableCell>;
                 return <Fragment key={group.cliente}>
@@ -305,7 +312,7 @@ export default function InventoryPtPage({ userId, canCategorize, canOrderStyles 
                     <TableCell align="right" sx={{ fontWeight: 700 }}>{cell(age.total)}</TableCell>
                   </TableRow>)}
                   <TableRow sx={{ '& td': { fontWeight: 800, bgcolor: color.bg } }}>
-                    {isCollapsed ? clientCell(1) : <TableCell sx={{ position: 'sticky', left: 0, zIndex: 1, borderLeft: `4px solid ${color.border}`, minWidth: CLIENT_W, maxWidth: CLIENT_W }}>{group.cliente} Total</TableCell>}
+                    {isCollapsed ? clientCell(1) : <TableCell sx={{ position: 'sticky', left: 0, zIndex: 1, borderLeft: `4px solid ${color.border}`, minWidth: CLIENT_W, maxWidth: CLIENT_W }}>{group.label} Total</TableCell>}
                     <TableCell sx={{ position: 'sticky', left: CLIENT_W, zIndex: 1, whiteSpace: 'nowrap' }}>{ageCell(group.age)}</TableCell>
                     {report.estilos.map(estilo => <TableCell key={estilo} align="right">{cell(group.values.get(estilo))}</TableCell>)}
                     <TableCell align="right">{cell(group.total)}</TableCell>
