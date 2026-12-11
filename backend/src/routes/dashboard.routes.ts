@@ -207,14 +207,34 @@ router.get('/pelado-dias-trabajados', pelado, asyncHandler(async (req, res) => {
   res.json(await withTtlCache(`pelado-dias-trabajados:scope-v1:${year}:${today}`, 5 * 60_000,
     () => getPeladoWorkdays(year, today), req.query.refresh === 'true'));
 }));
+/** Libras peladas y horas trabajadas de planta en un rango. */
+async function peladoLibrasHoras(fechaInicial: string, fechaFinal: string) {
+  const rows = await getPeladoPorEstiloDia({ fechaInicial, fechaFinal });
+  // Each style repeats the plant hours for its date; count each date once.
+  const hoursByDay = new Map(rows.map(row => [row.periodo, row.horasTrabajadas ?? 0]));
+  return { total: rows.reduce((total, row) => total + row.libras, 0), hours: Array.from(hoursByDay.values()).reduce((sum, hours) => sum + hours, 0) };
+}
 router.get('/pelado-libras-mes', pelado, asyncHandler(async (req, res) => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  res.json(await withTtlCache(`pelado-libras-mes:scope-v2:${today}`, 60_000, async () => {
-    const rows = await getPeladoPorEstiloDia({ fechaInicial: `${today.slice(0, 7)}-01`, fechaFinal: today });
-    // Each style repeats the plant hours for its date; count each date once.
-    const hoursByDay = new Map(rows.map(row => [row.periodo, row.horasTrabajadas ?? 0]));
-    return { mes: today.slice(0, 7), total: rows.reduce((total, row) => total + row.libras, 0), hours: Array.from(hoursByDay.values()).reduce((sum, hours) => sum + hours, 0) };
-  }, req.query.refresh === 'true'));
+  res.json(await withTtlCache(`pelado-libras-mes:scope-v2:${today}`, 60_000, async () => ({
+    mes: today.slice(0, 7), ...(await peladoLibrasHoras(`${today.slice(0, 7)}-01`, today)),
+  }), req.query.refresh === 'true'));
+}));
+// Lbs/h acumuladas del año, del mes anterior y del mes: libras ÷ horas trabajadas de planta.
+router.get('/pelado-libras-por-hora', pelado, asyncHandler(async (req, res) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const year = Number(today.slice(0, 4)), month = Number(today.slice(5, 7));
+  const prevYear = month === 1 ? year - 1 : year, prevMonth = month === 1 ? 12 : month - 1;
+  const prevStart = `${prevYear}-${String(prevMonth).padStart(2, '0')}-01`;
+  const prevEnd = new Date(Date.UTC(prevYear, prevMonth, 0)).toISOString().slice(0, 10);
+  const rate = ({ total, hours }: { total: number; hours: number }) => ({ libras: total, horas: hours, librasPorHora: hours > 0 ? total / hours : null });
+  const refresh = req.query.refresh === 'true';
+  const [anio, mesAnterior, mes] = await Promise.all([
+    withTtlCache(`pelado-lbs-hora:anio:${today}`, 30 * 60_000, () => peladoLibrasHoras(`${year}-01-01`, today), refresh),
+    withTtlCache(`pelado-lbs-hora:mes-anterior:${prevStart}`, 60 * 60_000, () => peladoLibrasHoras(prevStart, prevEnd), refresh),
+    withTtlCache(`pelado-lbs-hora:mes:${today}`, 60_000, () => peladoLibrasHoras(`${today.slice(0, 7)}-01`, today), refresh),
+  ]);
+  res.json({ dia: today, anio: { periodo: String(year), ...rate(anio) }, mesAnterior: { periodo: prevStart.slice(0, 7), ...rate(mesAnterior) }, mes: { periodo: today.slice(0, 7), ...rate(mes) } });
 }));
 router.get('/pelado-libras-hoy', pelado, asyncHandler(controller.getPeladoLibrasHoy));
 router.get('/pelado-libras-hoy-talla', pelado, asyncHandler(controller.getPeladoLibrasHoyTalla));

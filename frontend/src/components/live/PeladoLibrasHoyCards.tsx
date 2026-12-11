@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 import PeladoMetaMensual from './PeladoMetaMensual';
 import PeladoMetaDiaria from './PeladoMetaDiaria';
+import PeladoLibrasPorHora from './PeladoLibrasPorHora';
 import ContentCutOutlinedIcon from '@mui/icons-material/ContentCutOutlined';
 import { usePeladoLibrasHoy, usePeladoLibrasHoyTalla, usePeladoPorSala } from '../../hooks/useDashboardData';
 import { formatPeriodo, formatValue } from '../../utils/format';
@@ -167,6 +168,7 @@ export default function PeladoLibrasHoyCards({ canEditGoal }: { canEditGoal: boo
         <PeladoMetaMensual canEdit={canEditGoal} />
         <PeladoMetaDiaria hours={data?.horasTrabajadas} canEdit={canEditGoal} total={data?.total ?? 0} loading={isLoading} unavailable={isError || !data} />
       </Box>
+      <PeladoLibrasPorHora hoy={isError ? null : data?.librasPorHoraPromedio} hoyLoading={isLoading} />
       <Stack direction="row" alignItems="center" spacing={0.75} mb={0.9} flexWrap="wrap" useFlexGap>
         <ContentCutOutlinedIcon color="primary" sx={{ fontSize: 16 }} />
         <Typography variant="subtitle2" fontWeight={800} sx={{ fontSize: 13 }}>
