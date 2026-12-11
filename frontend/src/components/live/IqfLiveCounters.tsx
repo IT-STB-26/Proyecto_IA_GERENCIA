@@ -26,6 +26,7 @@ import {
 import BoltOutlinedIcon from '@mui/icons-material/BoltOutlined';
 import { useIqfLive } from '../../hooks/useDashboardData';
 import { formatPeriodo, formatValue } from '../../utils/format';
+import { selectIqfLines } from '../../utils/iqfLiveLines';
 import { IqfLiveLine } from '../../types';
 import IqfShiftWeekTable from './IqfShiftWeekTable';
 import { compareIqfShifts, iqfShiftMetrics } from '../../utils/iqfShiftComparison';
@@ -123,12 +124,7 @@ export default function IqfLiveCounters() {
   const [turnosPeriodo, setTurnosPeriodo] = useState<'dia' | 'semana'>('dia');
   const comparacion = compareIqfShifts(data?.turnos ?? []);
   const isToday = data?.dia === dayjs().format('YYYY-MM-DD');
-  const lineasIqf = data ? [1, 2, 3].flatMap((number) => {
-    const matches = data.lineas.filter((linea) =>
-      new RegExp(`\\bIQF\\s*[-#]?\\s*${number}\\b`, 'i').test(linea.linea));
-    const canonical = matches.find((linea) => linea.linea.includes('(')) ?? matches[0];
-    return canonical ? [canonical] : [];
-  }) : [];
+  const lineasIqf = data ? selectIqfLines(data.lineas) : [];
   const totalIqf = lineasIqf.reduce((total, linea) => total + linea.libras, 0);
   const promedioLibrasPorHora = lineasIqf.length > 0
     ? lineasIqf.reduce((total, linea) => total + linea.librasPorHora, 0) / lineasIqf.length

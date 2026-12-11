@@ -11,6 +11,7 @@ import {
   PeladoLibrasHoyResponse,
   PeladoLibrasHoyTallaResponse,
   PeladoPorSalaResponse,
+  ProduccionTiempoRealResponse,
 } from '../types';
 
 function toParams(filters: DashboardFilters): Record<string, string> {
@@ -55,6 +56,13 @@ export async function fetchPeladoPorSala(refresh = false, minHours: number | nul
 
 export async function fetchClasificadoPorMaquinaHoy(refresh = false): Promise<ClasificadoPorMaquinaHoyResponse> {
   const { data } = await apiClient.get<ClasificadoPorMaquinaHoyResponse>('/dashboard/clasificado-por-maquina-hoy', {
+    params: refresh ? { refresh: 'true' } : undefined,
+  });
+  return data;
+}
+
+export async function fetchProduccionTiempoReal(refresh = false): Promise<ProduccionTiempoRealResponse> {
+  const { data } = await apiClient.get<ProduccionTiempoRealResponse>('/dashboard/produccion-tiempo-real', {
     params: refresh ? { refresh: 'true' } : undefined,
   });
   return data;

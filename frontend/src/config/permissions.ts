@@ -8,6 +8,7 @@ export const PERMISOS = [
   'compra_materia_prima',
   'compra_mp_gerencia',
   'recepcion',
+  'produccion_tiempo_real',
   'descabezado',
   'clasificado',
   'ordenar_tallas_clasificado',
@@ -41,6 +42,7 @@ export const PERMISO_LABELS: Record<Permiso, string> = {
   compra_materia_prima: 'Compra de materia Prima',
   compra_mp_gerencia: 'Compra MP Gerencial',
   recepcion: 'Recepción',
+  produccion_tiempo_real: 'Producción en tiempo real',
   descabezado: 'Descabezado',
   clasificado: 'Clasificado',
   ordenar_tallas_clasificado: 'Ordenar tallas de clasificado',
@@ -86,7 +88,7 @@ export interface PermisoArea { id: string; label: string; paginas: PermisoPagina
  */
 export const PERMISO_AREAS: PermisoArea[] = [
   { id: 'resumen', label: 'Resumen gerencial', paginas: [
-    { permiso: 'reportes_ejecutivos' }, { permiso: 'resumen_procesos' }, { permiso: 'personal' },
+    { permiso: 'produccion_tiempo_real' }, { permiso: 'reportes_ejecutivos' }, { permiso: 'resumen_procesos' }, { permiso: 'personal' },
     { permiso: 'rankings' }, { permiso: 'rendimientos' }, { permiso: 'power_bi' },
   ] },
   { id: 'produccion', label: 'Producción', paginas: [

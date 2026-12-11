@@ -103,6 +103,28 @@ const PAGE_DEV_DETAILS: Record<DashboardView, PageDevDetails> = {
     ],
   },
 
+  'produccion-tiempo-real': {
+    title: 'Producción en tiempo real',
+    summary: 'Contadores del día de Descabezado, Clasificado, Pelado e IQF en una sola consulta, refrescada cada 5 s.',
+    blocks: [
+      {
+        heading: 'Endpoint',
+        bullets: [
+          '`GET /api/dashboard/produccion-tiempo-real` con permiso `produccion_tiempo_real` — `backend/src/services/production-live.service.ts`.',
+          'Reutiliza `getDescabezadoResumen`, `getClasificadoResumen` + `getClasificadoPorMaquinaHoy`, `getPeladoLibrasHoy` + `getPeelingDailyGoal` y `getIqfTiempoReal`.',
+          'Cada proceso tiene su clave `withTtlCache` de 5 s y responde `{ ok, data }` o `{ ok: false, error }`, así un fallo no oculta los otros procesos.',
+          'La renovación anticipada nunca consulta SQL más seguido que 10x la duración de la consulta.',
+        ],
+      },
+      {
+        heading: 'Frontend',
+        bullets: [
+          '`frontend/src/pages/ProduccionTiempoRealPage.tsx` y el hook `useProduccionTiempoReal` (`refetchInterval` 5 s, se pausa con la pestaña oculta).',
+          'Las líneas IQF canónicas se eligen con `selectIqfLines` (`frontend/src/utils/iqfLiveLines.ts`), igual que en IQF.',
+        ],
+      },
+    ],
+  },
   descabezado: {
     title: 'Descabezado',
     summary: 'Volumen descabezado por día, dotación y costo a destajo. Fuente: STB_data.',

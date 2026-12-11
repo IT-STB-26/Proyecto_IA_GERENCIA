@@ -63,11 +63,26 @@ app.use(
 app.use('/api/prestamos', express.json({ limit: '256kb', strict: true }));
 app.use(express.json({ limit: '64kb', strict: true }));
 
+// Por IP: solo protección contra abusos. Todas las computadoras de la planta
+// salen con la misma IP pública, así que este límite es alto y compartido.
 const generalLimiter = rateLimit({
   windowMs: 60_000,
-  limit: 120,
+  limit: 1_000,
   standardHeaders: true,
   legacyHeaders: false,
+  message: { error: 'Demasiadas solicitudes desde esta red. Intenta de nuevo en un minuto.' },
+});
+
+// Por usuario: va después de `sessionAuth`, así un usuario (o una pantalla en
+// "Producción en tiempo real") no consume el límite de los demás.
+const userLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (_req, res) => `usuario:${(res.locals.authUser as { id: string }).id}`,
+  skip: (_req, res) => !res.locals.authUser,
+  message: { error: 'Demasiadas solicitudes de tu usuario. Intenta de nuevo en un minuto.' },
 });
 
 const aiLimiter = rateLimit({
@@ -75,6 +90,7 @@ const aiLimiter = rateLimit({
   limit: 15,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (_req, res) => `usuario-ia:${(res.locals.authUser as { id: string }).id}`,
   message: { error: 'Demasiadas solicitudes al asistente IA. Intenta de nuevo en un minuto.' },
 });
 
@@ -89,13 +105,13 @@ app.get('/api/health', (_req, res) => {
 app.use('/api', generalLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
-app.use('/api/inventory', sessionAuth, changedPasswordAuth, inventoryRoutes);
-app.use('/api/purchase-orders', sessionAuth, changedPasswordAuth, purchaseOrdersRoutes);
-app.use('/api/powerbi', sessionAuth, changedPasswordAuth, requirePermission('power_bi'), powerbiRoutes);
-app.use('/api/rendimientos', sessionAuth, changedPasswordAuth, requirePermission('rendimientos'), rendimientosRoutes);
-app.use('/api/prestamos', sessionAuth, changedPasswordAuth, requirePermission('prestamos'), prestamosRoutes);
-app.use('/api/dashboard', sessionAuth, changedPasswordAuth, dashboardRoutes);
-app.use('/api/ai', sessionAuth, changedPasswordAuth, requirePermission('asistente_ia'), aiLimiter, aiRoutes);
+app.use('/api/inventory', sessionAuth, userLimiter, changedPasswordAuth, inventoryRoutes);
+app.use('/api/purchase-orders', sessionAuth, userLimiter, changedPasswordAuth, purchaseOrdersRoutes);
+app.use('/api/powerbi', sessionAuth, userLimiter, changedPasswordAuth, requirePermission('power_bi'), powerbiRoutes);
+app.use('/api/rendimientos', sessionAuth, userLimiter, changedPasswordAuth, requirePermission('rendimientos'), rendimientosRoutes);
+app.use('/api/prestamos', sessionAuth, userLimiter, changedPasswordAuth, requirePermission('prestamos'), prestamosRoutes);
+app.use('/api/dashboard', sessionAuth, userLimiter, changedPasswordAuth, dashboardRoutes);
+app.use('/api/ai', sessionAuth, userLimiter, changedPasswordAuth, requirePermission('asistente_ia'), aiLimiter, aiRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

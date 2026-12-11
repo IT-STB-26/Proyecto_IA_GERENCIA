@@ -8,6 +8,7 @@ import {
   fetchPeladoLibrasHoyTalla,
   fetchPeladoPorSala,
   fetchProcesoResumen,
+  fetchProduccionTiempoReal,
   fetchWidgetData,
   ProcesoResumenEndpoint,
 } from '../api/dashboard.api';
@@ -20,12 +21,15 @@ import {
   PeladoLibrasHoyResponse,
   PeladoLibrasHoyTallaResponse,
   PeladoPorSalaResponse,
+  ProduccionTiempoRealResponse,
 } from '../types';
 import { getDateFilterError } from '../utils/dateFilters';
 
 /** Todo el dashboard se actualiza automáticamente cada 5 minutos */
 export const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 export const LIVE_REFRESH_INTERVAL_MS = REFRESH_INTERVAL_MS;
+/** La página "Producción en tiempo real" se consulta cada 5 segundos. */
+export const PRODUCTION_LIVE_INTERVAL_MS = 5_000;
 
 interface BrowserCacheEntry<T> {
   updatedAt: number;
@@ -350,6 +354,23 @@ export function useProcesoResumen<T>(endpoint: ProcesoResumenEndpoint, extraPara
   };
 
   return { ...query, refreshNow };
+}
+
+/**
+ * Contadores de Descabezado, Clasificado, Pelado e IQF de hoy, cada 5 s.
+ * Sin caché de navegador: con este intervalo solo mostraría datos viejos.
+ * Se pausa mientras la pestaña está oculta para no consultar sin que nadie mire.
+ */
+export function useProduccionTiempoReal() {
+  return useQuery<ProduccionTiempoRealResponse>({
+    queryKey: ['dashboard', 'produccion-tiempo-real'],
+    queryFn: () => fetchProduccionTiempoReal(),
+    meta: manualRefreshMeta(() => fetchProduccionTiempoReal(true)),
+    staleTime: PRODUCTION_LIVE_INTERVAL_MS,
+    refetchInterval: PRODUCTION_LIVE_INTERVAL_MS,
+    refetchIntervalInBackground: false,
+    placeholderData: (previous) => previous,
+  });
 }
 
 /** Fuerza las consultas activas usando sus filtros y claves reales. */

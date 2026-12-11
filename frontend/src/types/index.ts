@@ -321,6 +321,17 @@ export interface CompraMpMateriaPrimaRow extends DataRow {
   libras: number;
 }
 
+/** Producción en tiempo real: cada proceso llega por separado para que un fallo no oculte los demás. */
+export type LiveSection<T> = { ok: true; data: T } | { ok: false; error: string };
+
+export interface ProduccionTiempoRealResponse {
+  actualizado: string;
+  descabezado: LiveSection<DescabezadoResumen>;
+  clasificado: LiveSection<{ resumen: ClasificadoResumen; maquinas: ClasificadoPorMaquinaHoyItem[] }>;
+  pelado: LiveSection<{ hoy: PeladoLibrasHoyResponse; metaDiaria: number | null }>;
+  iqf: LiveSection<IqfLiveResponse>;
+}
+
 export type ProcesoResumen =
   | RecepcionResumen
   | DescabezadoResumen

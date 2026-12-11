@@ -15,6 +15,7 @@ import { getIqfClientOrder, saveIqfClientOrder, getPeelingDailyHoursGoal, getPee
 import { getPeladoWorkdays, getPeladoPorEstiloDia, getPeladoPorEstilo } from '../services/dashboard.service';
 
 import { getCachedProcessSummary } from '../services/process-summary.service';
+import { getProductionLive } from '../services/production-live.service';
 
 import { getEmployeeRankings } from '../services/rankings.service';
 
@@ -260,6 +261,11 @@ router.get('/pelado-personal-mes', pelado, asyncHandler(controller.getPeladoPers
 /* Recepción */
 router.get('/recepcion-resumen', recepcion, asyncHandler(procesos.getRecepcionResumen));
 router.get('/recepcion-remisiones', recepcion, asyncHandler(procesos.getRecepcionRemisiones));
+
+/* Producción en tiempo real (Descabezado, Clasificado, Pelado e IQF de hoy) */
+router.get('/produccion-tiempo-real', requirePermission('produccion_tiempo_real'), asyncHandler(async (req, res) => {
+  res.json(await getProductionLive(req.query.refresh === 'true'));
+}));
 
 /* Descabezado */
 router.get('/descabezado-resumen', descabezado, asyncHandler(procesos.getDescabezadoResumen));

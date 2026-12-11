@@ -50,6 +50,15 @@ const PAGE_HELP: Record<DashboardView, PageHelp> = {
       { title: 'Remisiones recibidas — detalle', body: 'Una fila por remisión, finca y laguna dentro del rango de fechas, con libras de remisión, libras de basura, libras de cola y de cabeza pesadas, el total cola + cabeza y dos rendimientos: "finca" (cola ÷ libras de remisión) y "planta" (cola ÷ (cola + cabeza)). La fila de Total suma las libras y recalcula los rendimientos de forma ponderada sobre el rango. Es la misma información del tablero de Power BI (vista RemisionesPlantaPBI).' },
     ],
   },
+  'produccion-tiempo-real': {
+    title: 'Producción en tiempo real',
+    purpose: 'Reúne en una sola pantalla los contadores del día de Descabezado, Clasificado, Pelado e IQF, actualizados cada 5 segundos.',
+    sections: [
+      { title: 'Actualización', body: 'La página consulta el servidor cada 5 segundos mientras está visible. El servidor comparte una misma lectura entre todas las pantallas abiertas; si una consulta tarda, la renueva con menos frecuencia para no saturar la base de datos. La hora de la última lectura de cada proceso aparece en su encabezado.' },
+      { title: 'Indicadores', body: 'Descabezado: libras de cola de hoy, personas, libras por hora y acumulados de semana y mes. Clasificado: libras de hoy, libras por hora, máquinas con producción y acumulados de semana y mes. Pelado: libras de hoy, libras por hora, ritmo de la última hora, horas trabajadas y avance de la meta diaria. IQF: libras de hoy, sumatoria de libras por hora, líneas activas y el detalle por línea.' },
+      { title: 'Criterios', body: 'Cada indicador usa exactamente el mismo cálculo que la página de su proceso, por lo que los números coinciden con Descabezado, Clasificado, Pelado e IQF. Si un proceso falla, los demás se siguen mostrando.' },
+    ],
+  },
   descabezado: {
     title: 'Descabezado',
     purpose: 'Mide el volumen descabezado, la dotación y la producción de cola y cabezas.',

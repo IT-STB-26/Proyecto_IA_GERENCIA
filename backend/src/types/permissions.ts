@@ -8,6 +8,7 @@ export const PERMISOS = [
   'compra_materia_prima',
   'compra_mp_gerencia',
   'recepcion',
+  'produccion_tiempo_real',
   'descabezado',
   'clasificado',
   'ordenar_tallas_clasificado',

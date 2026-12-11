@@ -50,6 +50,7 @@ import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlin
 import TrendingUpOutlinedIcon from '@mui/icons-material/TrendingUpOutlined';
 import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined';
 import SpeedOutlinedIcon from '@mui/icons-material/SpeedOutlined';
+import MonitorHeartOutlinedIcon from '@mui/icons-material/MonitorHeartOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { Menu, MenuItem } from '@mui/material';
 import { AuthUser } from '../../types/auth';
@@ -63,6 +64,7 @@ export type DashboardView =
   | 'compra-materia-prima'
   | 'compra-mp-gerencia'
   | 'recepcion'
+  | 'produccion-tiempo-real'
   | 'descabezado'
   | 'clasificado'
   | 'pelado'
@@ -99,6 +101,7 @@ interface NavigationGroup {
 
 const NAVIGATION_GROUPS: NavigationGroup[] = [
   { id: 'resumen', label: 'Resumen gerencial', icon: <BarChartOutlinedIcon fontSize="small" />, items: [
+    { view: 'produccion-tiempo-real', label: 'Producción en tiempo real', permission: 'produccion_tiempo_real', icon: <MonitorHeartOutlinedIcon fontSize="small" /> },
     { view: 'reportes-ejecutivos', label: 'Reportes Ejecutivos', permission: 'reportes_ejecutivos', icon: <BarChartOutlinedIcon fontSize="small" /> },
     { view: 'resumen-procesos', label: 'Productividad', permission: 'resumen_procesos', icon: <TrendingUpOutlinedIcon fontSize="small" /> },
     { view: 'personal', label: 'Personal', permission: 'personal', icon: <GroupsOutlinedIcon fontSize="small" /> },

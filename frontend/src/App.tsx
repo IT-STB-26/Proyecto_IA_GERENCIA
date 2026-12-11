@@ -25,6 +25,7 @@ import ExecutiveReportsPage from './pages/ExecutiveReportsPage';
 import ProcessSummaryPage from './pages/ProcessSummaryPage';
 import ProductionStaffPage from './pages/ProductionStaffPage';
 import RendimientosPage from './pages/RendimientosPage';
+import ProduccionTiempoRealPage from './pages/ProduccionTiempoRealPage';
 import { FiltersProvider } from './context/FiltersContext';
 import { apiClient } from './api/client';
 import { AuthUser, normalizeAuthUser } from './types/auth';
@@ -34,6 +35,7 @@ const PERMISO_POR_VISTA: Record<DashboardView, Permiso> = {
   'compra-materia-prima': 'compra_materia_prima',
   'compra-mp-gerencia': 'compra_mp_gerencia',
   recepcion: 'recepcion',
+  'produccion-tiempo-real': 'produccion_tiempo_real',
   descabezado: 'descabezado',
   clasificado: 'clasificado',
   dashboard: 'iqf',
@@ -71,6 +73,7 @@ const VIEW_ORDER: DashboardView[] = [
   'prestamos',
   'rendimientos',
   'resumen-procesos',
+  'produccion-tiempo-real',
   'reportes-ejecutivos',
   'personal',
   'rankings',
@@ -183,6 +186,8 @@ export default function App() {
           <CompraMateriaPrimaPage userId={user.id} />
         ) : view === 'recepcion' ? (
           <RecepcionPage />
+        ) : view === 'produccion-tiempo-real' ? (
+          <ProduccionTiempoRealPage />
         ) : view === 'descabezado' ? (
           <DescabezadoPage />
         ) : view === 'clasificado' ? (
