@@ -72,16 +72,16 @@ export default function KpiCards({ config, data, comparison, compact = false, hi
   const pairedComparison = config.showTotalCard ? comparison : undefined;
   const currentTotal = Number(rows[rows.length - 1]?.[yField] ?? 0);
   const previousTotal = pairedComparison?.value;
-  const difference = typeof previousTotal === 'number' ? previousTotal - currentTotal : undefined;
-  const percentChange = difference !== undefined && currentTotal !== 0
-    ? Math.abs(difference / currentTotal) * 100
+  const difference = typeof previousTotal === 'number' ? currentTotal - previousTotal : undefined;
+  const percentChange = difference !== undefined && typeof previousTotal === 'number' && previousTotal !== 0
+    ? Math.abs(difference / previousTotal) * 100
     : undefined;
   const formattedChange = percentChange === undefined ? undefined
     : percentChange > 0 && percentChange < 0.01 ? '<0.01%' : formatValue(percentChange, 'percent');
   const changeLabel = difference === undefined ? undefined
     : difference === 0 ? '0% de diferencia'
-    : formattedChange === undefined ? 'Total actual en 0'
-    : `${formattedChange} ${difference < 0 ? 'menos' : 'más'} que el actual`;
+    : formattedChange === undefined ? 'Mes anterior en 0'
+    : `${formattedChange} ${difference < 0 ? 'menos' : 'más'} que el mes anterior`;
   const changeColor = formattedChange && difference
     ? (difference < 0 ? 'error.dark' : 'success.dark')
     : 'text.secondary';
@@ -106,7 +106,7 @@ export default function KpiCards({ config, data, comparison, compact = false, hi
     >
       {cards.map((row, index) => {
         const compared = index === rows.length ? pairedComparison : undefined;
-        const startsPair = Boolean(pairedComparison) && index === rows.length - 1;
+        const isCurrentTotal = Boolean(pairedComparison) && index === rows.length - 1;
         const label = compared?.label ?? String(row[config.xField] ?? '');
         const value = typeof compared?.value === 'number' ? compared.value : Number(row[yField] ?? 0);
         const status = typeof compared?.value === 'string' ? compared.value : undefined;
@@ -121,7 +121,7 @@ export default function KpiCards({ config, data, comparison, compact = false, hi
             key={`${label}-${index}`}
             sx={{
               // Deja espacio para ambas tarjetas si el total caería al final de la fila.
-              gridColumnStart: startsPair ? {
+              gridColumnStart: isCurrentTotal ? {
                 xs: index % 2 === 1 ? 1 : 'auto',
                 sm: cols >= 3 && index % 3 === 2 ? 1 : 'auto',
                 lg: 'auto',
@@ -252,7 +252,7 @@ export default function KpiCards({ config, data, comparison, compact = false, hi
                 {compared.period}
               </Typography>
             )}
-            {compared && changeLabel && (
+            {isCurrentTotal && changeLabel && (
               <Typography variant="caption" color={changeColor} fontWeight={800} sx={{ mt: 0.5, fontSize: 11, lineHeight: 1.25 }}>
                 {changeLabel}
               </Typography>
