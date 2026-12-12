@@ -5,6 +5,7 @@ import {
   ToggleButtonGroup, Typography,
 } from '@mui/material';
 import FilterAltOutlinedIcon from '@mui/icons-material/FilterAltOutlined';
+import dayjs from 'dayjs';
 import { ChartConfig, DataRow } from '../../types';
 import { useFilters } from '../../context/FiltersContext';
 import { useWidgetData } from '../../hooks/useDashboardData';
@@ -12,6 +13,7 @@ import { apiClient } from '../../api/client';
 import ChartWidget from './ChartWidget';
 import { netProcessClientSizes } from '../../utils/netProcessClientSizes';
 import { withSelectedProcessDays } from '../../utils/netProcessDays';
+import { getDateFilterError } from '../../utils/dateFilters';
 
 interface NetProcessWidgetProps {
   height?: number;
@@ -51,6 +53,9 @@ export default function NetProcessWidget({ height, userId, canOrderClients }: Ne
   const [processAnchor, setProcessAnchor] = useState<HTMLElement | null>(null);
   const [preferencesReady, setPreferencesReady] = useState(false);
   const { filters } = useFilters();
+  const showComparison = granularidad === 'total' && !getDateFilterError(filters);
+  const previousStart = dayjs(filters.fechaInicial).subtract(1, 'month');
+  const previousEnd = dayjs(filters.fechaFinal).subtract(1, 'month');
   const reportYear = filters.fechaFinal.slice(0, 4);
   const queryParams = {
     detalle: 'true',
@@ -88,10 +93,16 @@ export default function NetProcessWidget({ height, userId, canOrderClients }: Ne
   }), [granularidad, height]);
 
   const { data: processRows } = useWidgetData(config.endpoint, queryParams);
+  const previousPeriod = useWidgetData(config.endpoint, {
+    ...queryParams,
+    fechaInicial: previousStart.format('YYYY-MM-DD'),
+    fechaFinal: previousEnd.format('YYYY-MM-DD'),
+  }, showComparison);
+  const previousRows = showComparison ? previousPeriod.data : undefined;
   const processes = useMemo(() => Array.from(new Set([
-    ...(processRows ?? []).map((row) => String(row.proceso ?? '')).filter(Boolean),
+    ...[...(processRows ?? []), ...(previousRows ?? [])].map((row) => String(row.proceso ?? '')).filter(Boolean),
     ...hiddenProcesses,
-  ])).sort((a, b) => a.localeCompare(b)), [hiddenProcesses, processRows]);
+  ])).sort((a, b) => a.localeCompare(b)), [hiddenProcesses, processRows, previousRows]);
   const sizeOrder = useMemo(() => Array.from(new Set((processRows ?? [])
     .map(row => String(row.talla ?? 'Sin talla'))))
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [processRows]);
@@ -203,6 +214,14 @@ export default function NetProcessWidget({ height, userId, canOrderClients }: Ne
     } finally { setOrderSaving(false); }
   };
 
+  const comparison = showComparison ? {
+    label: 'Total mes anterior',
+    period: `${previousStart.format('DD/MM/YYYY')} – ${previousEnd.format('DD/MM/YYYY')}`,
+    value: previousRows
+      ? visibleRows(previousRows).reduce((sum, row) => sum + Number(row.libras), 0)
+      : previousPeriod.isError ? 'No se pudo cargar' : 'Cargando…',
+  } : undefined;
+
   return (
     <>
     {granularidad === 'cliente-talla' && (orderError || orderFailed) && <Alert severity="error" onClose={() => setOrderError('')}>
@@ -218,6 +237,7 @@ export default function NetProcessWidget({ height, userId, canOrderClients }: Ne
       columnOrder={granularidad === 'cliente-talla' ? sizeOrder : undefined}
       queryParams={queryParams}
       transform={visibleRows}
+      comparison={comparison}
       actions={
         <>
           <Button

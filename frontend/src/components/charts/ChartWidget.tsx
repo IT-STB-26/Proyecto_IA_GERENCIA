@@ -22,7 +22,7 @@ import { ChartConfig, DataRow } from '../../types';
 import { useWidgetData } from '../../hooks/useDashboardData';
 import DynamicChart from './DynamicChart';
 import PivotTable from './PivotTable';
-import KpiCards from './KpiCards';
+import KpiCards, { KpiComparison } from './KpiCards';
 import ErrorBoundary from '../ErrorBoundary';
 
 interface ChartWidgetProps {
@@ -37,6 +37,7 @@ interface ChartWidgetProps {
   columnOrder?: string[];
   onColumnReorder?: (source: string, target: string) => void;
   emptyText?: string;
+  comparison?: KpiComparison;
   /**
    * Transforma las filas ya fetcheadas antes de renderizarlas — para
    * reutilizar el mismo endpoint con una vista derivada (p. ej. un factor
@@ -54,7 +55,7 @@ type ViewMode = 'table' | 'chart' | 'trend';
  * DynamicChart. Si el config declara `altChartType`, muestra un selector
  * para alternar entre vista de tabla y gráfica comparativa.
  */
-export default function ChartWidget({ config, actions, rowOrder, onRowReorder, columnOrder, onColumnReorder, emptyText = 'Sin datos para los filtros seleccionados.', transform, workedHours, queryParams, autoHeight = false }: ChartWidgetProps) {
+export default function ChartWidget({ config, actions, rowOrder, onRowReorder, columnOrder, onColumnReorder, emptyText = 'Sin datos para los filtros seleccionados.', comparison, transform, workedHours, queryParams, autoHeight = false }: ChartWidgetProps) {
   const { data, isLoading, isError, error } = useWidgetData(config.endpoint, queryParams);
   const { showCharts } = useFilters();
   const [preferredView, setView] = useState<ViewMode>('chart');
@@ -102,6 +103,7 @@ export default function ChartWidget({ config, actions, rowOrder, onRowReorder, c
       : seriesFilteredData;
   const transformedData = visibleData && transform ? transform(visibleData) : visibleData;
   const isCards = effectiveConfig.type === 'cards';
+  const hasContent = transformedData && (transformedData.length > 0 || (isCards && comparison));
   const widgetHeight = isCards || autoHeight ? 'auto' : { xs: 'auto', md: '100%' };
 
   if (!showCharts && config.type !== 'table' && !isCards) return null;
@@ -204,13 +206,13 @@ export default function ChartWidget({ config, actions, rowOrder, onRowReorder, c
           </Alert>
         )}
 
-        {!showHours && !isLoading && !isError && (transformedData?.length ?? 0) === 0 && (
+        {!showHours && !isLoading && !isError && !hasContent && (
           <Alert severity="info" sx={{ mt: 2 }}>
             {emptyText}
           </Alert>
         )}
 
-        {!showHours && !isLoading && !isError && transformedData && transformedData.length > 0 && (
+        {!showHours && !isLoading && !isError && hasContent && (
           <ErrorBoundary label="Error al renderizar el widget">
             {/* Solo table/chart viven en un Card de altura fija (height: '100%' en
                 md+) donde flex:1 + minHeight:0 reparte el espacio restante para
@@ -220,7 +222,7 @@ export default function ChartWidget({ config, actions, rowOrder, onRowReorder, c
                 invisible, montado bajo el siguiente widget). Por eso "cards" usa
                 un Box sin flex, que simplemente crece con su contenido. */}
             {isCards ? (
-              <KpiCards config={effectiveConfig} data={transformedData} />
+              <KpiCards config={effectiveConfig} data={transformedData} comparison={comparison} />
             ) : (
               <Box sx={{ flex: autoHeight ? '0 0 auto' : 1, minHeight: 0 }}>
                 {effectiveConfig.type === 'table' ? (

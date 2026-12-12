@@ -5,9 +5,16 @@ import { formatValue } from '../../utils/format';
 import { CHART_COLORS } from '../../theme';
 import { categoryColor } from '../../utils/categoryColors';
 
+export interface KpiComparison {
+  label: string;
+  period: string;
+  value: number | string;
+}
+
 interface KpiCardsProps {
   config: ChartConfig;
   data: DataRow[];
+  comparison?: KpiComparison;
   compact?: boolean;
   /** Etiquetas cuya tarjeta no se dibuja, aunque sí cuentan en la tarjeta de total. */
   hiddenLabels?: string[];
@@ -19,7 +26,7 @@ function applySort(data: DataRow[], sort?: ChartConfig['sort']): DataRow[] {
   return [...data].sort((a, b) => (Number(a[sort.field] ?? 0) - Number(b[sort.field] ?? 0)) * dir);
 }
 
-export default function KpiCards({ config, data, compact = false, hiddenLabels }: KpiCardsProps) {
+export default function KpiCards({ config, data, comparison, compact = false, hiddenLabels }: KpiCardsProps) {
   const yField = Array.isArray(config.yField) ? config.yField[0] : config.yField;
   const rateField = config.rateField;
   const rows = useMemo(() => {
@@ -62,7 +69,10 @@ export default function KpiCards({ config, data, compact = false, hiddenLabels }
   // En escritorio todos los procesos ocupan una sola fila. En anchos
   // menores se conserva la fila y se permite desplazamiento horizontal
   // para que las tarjetas no pierdan legibilidad.
-  const cols = Math.max(rows.length, 1);
+  const pairedComparison = config.showTotalCard ? comparison : undefined;
+  const cols = Math.max(rows.length + Number(Boolean(pairedComparison)), 1);
+
+  const cards: DataRow[] = pairedComparison ? [...rows, { __isTotalCard: true }] : rows;
 
   return (
     <Box
@@ -79,19 +89,28 @@ export default function KpiCards({ config, data, compact = false, hiddenLabels }
         overflow: 'visible',
       }}
     >
-      {rows.map((row, index) => {
-        const label = String(row[config.xField] ?? '');
-        const value = Number(row[yField] ?? 0);
+      {cards.map((row, index) => {
+        const compared = index === rows.length ? pairedComparison : undefined;
+        const startsPair = Boolean(pairedComparison) && index === rows.length - 1;
+        const label = compared?.label ?? String(row[config.xField] ?? '');
+        const value = typeof compared?.value === 'number' ? compared.value : Number(row[yField] ?? 0);
+        const status = typeof compared?.value === 'string' ? compared.value : undefined;
         const porcentaje = typeof row.porcentaje === 'number' ? (row.porcentaje as number) : null;
         const isTotal = row.__isTotalCard === true;
         const containerCount = row.__exportShips === undefined ? null : (JSON.parse(String(row.__exportShips)) as string[]).length;
         const color = isTotal ? '#164a8b' : config.colorByLabel ? categoryColor(label, colors) : colors[index % colors.length];
-        const rateValue = rateField ? Number(row[rateField] ?? 0) : null;
+        const rateValue = rateField && !compared ? Number(row[rateField] ?? 0) : null;
 
         return (
           <Box
             key={`${label}-${index}`}
             sx={{
+              // Deja espacio para ambas tarjetas si el total caería al final de la fila.
+              gridColumnStart: startsPair ? {
+                xs: index % 2 === 1 ? 1 : 'auto',
+                sm: cols >= 3 && index % 3 === 2 ? 1 : 'auto',
+                lg: 'auto',
+              } : undefined,
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'center',
@@ -122,7 +141,7 @@ export default function KpiCards({ config, data, compact = false, hiddenLabels }
                 mb: compact ? 0.35 : 0.65,
                 display: 'block',
               }}
-              noWrap
+              noWrap={!compared}
               title={label}
             >
               {label}
@@ -170,7 +189,7 @@ export default function KpiCards({ config, data, compact = false, hiddenLabels }
                     lineHeight: 1,
                   }}
                 >
-                  {formatValue(value, format)}
+                  {status ? '—' : formatValue(value, format)}
                   {containerCount !== null && <Typography component="span" variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
                     {containerCount} Cont.
                   </Typography>}
@@ -185,7 +204,7 @@ export default function KpiCards({ config, data, compact = false, hiddenLabels }
                     fontWeight: 500,
                   }}
                 >
-                  {isTotal ? `${config.unitLabel ?? 'lbs netas'} en total` : config.unitLabel ?? 'lbs netas'}
+                  {status ?? (isTotal ? `${config.unitLabel ?? 'lbs netas'} en total` : config.unitLabel ?? 'lbs netas')}
                 </Typography>
               </>
             )}
@@ -211,6 +230,12 @@ export default function KpiCards({ config, data, compact = false, hiddenLabels }
                   {porcentaje.toFixed(1)}% del total
                 </Typography>
               </Box>
+            )}
+
+            {compared && (
+              <Typography variant="caption" color="text.secondary" sx={{ mt: 0.35, fontSize: 10.5, lineHeight: 1.2 }}>
+                {compared.period}
+              </Typography>
             )}
           </Box>
         );
