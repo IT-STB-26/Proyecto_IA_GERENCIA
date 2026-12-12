@@ -70,6 +70,21 @@ export default function KpiCards({ config, data, comparison, compact = false, hi
   // menores se conserva la fila y se permite desplazamiento horizontal
   // para que las tarjetas no pierdan legibilidad.
   const pairedComparison = config.showTotalCard ? comparison : undefined;
+  const currentTotal = Number(rows[rows.length - 1]?.[yField] ?? 0);
+  const previousTotal = pairedComparison?.value;
+  const difference = typeof previousTotal === 'number' ? previousTotal - currentTotal : undefined;
+  const percentChange = difference !== undefined && currentTotal !== 0
+    ? Math.abs(difference / currentTotal) * 100
+    : undefined;
+  const formattedChange = percentChange === undefined ? undefined
+    : percentChange > 0 && percentChange < 0.01 ? '<0.01%' : formatValue(percentChange, 'percent');
+  const changeLabel = difference === undefined ? undefined
+    : difference === 0 ? '0% de diferencia'
+    : formattedChange === undefined ? 'Total actual en 0'
+    : `${formattedChange} ${difference < 0 ? 'menos' : 'más'} que el actual`;
+  const changeColor = formattedChange && difference
+    ? (difference < 0 ? 'error.dark' : 'success.dark')
+    : 'text.secondary';
   const cols = Math.max(rows.length + Number(Boolean(pairedComparison)), 1);
 
   const cards: DataRow[] = pairedComparison ? [...rows, { __isTotalCard: true }] : rows;
@@ -235,6 +250,11 @@ export default function KpiCards({ config, data, comparison, compact = false, hi
             {compared && (
               <Typography variant="caption" color="text.secondary" sx={{ mt: 0.35, fontSize: 10.5, lineHeight: 1.2 }}>
                 {compared.period}
+              </Typography>
+            )}
+            {compared && changeLabel && (
+              <Typography variant="caption" color={changeColor} fontWeight={800} sx={{ mt: 0.5, fontSize: 11, lineHeight: 1.25 }}>
+                {changeLabel}
               </Typography>
             )}
           </Box>
