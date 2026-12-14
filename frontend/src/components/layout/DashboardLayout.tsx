@@ -51,6 +51,8 @@ import TrendingUpOutlinedIcon from '@mui/icons-material/TrendingUpOutlined';
 import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined';
 import SpeedOutlinedIcon from '@mui/icons-material/SpeedOutlined';
 import MonitorHeartOutlinedIcon from '@mui/icons-material/MonitorHeartOutlined';
+import LocalHospitalOutlinedIcon from '@mui/icons-material/LocalHospitalOutlined';
+import MoreHorizOutlinedIcon from '@mui/icons-material/MoreHorizOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { Menu, MenuItem } from '@mui/material';
 import { AuthUser } from '../../types/auth';
@@ -76,6 +78,7 @@ export type DashboardView =
   | 'ordenes-compra'
   | 'inventario-fresco'
   | 'prestamos'
+  | 'enfermeria'
   | 'rendimientos'
   | 'resumen-procesos'
   | 'reportes-ejecutivos'
@@ -129,6 +132,9 @@ const NAVIGATION_GROUPS: NavigationGroup[] = [
   { id: 'administracion', label: 'Administración', icon: <PeopleOutlineIcon fontSize="small" />, items: [
     { view: 'prestamos', label: 'Préstamos', permission: 'prestamos', icon: <AccountBalanceOutlinedIcon fontSize="small" /> },
     { view: 'users', label: 'Usuarios', permission: 'usuarios', icon: <PeopleOutlineIcon fontSize="small" /> },
+  ] },
+  { id: 'otros', label: 'Otros', icon: <MoreHorizOutlinedIcon fontSize="small" />, items: [
+    { view: 'enfermeria', label: 'Enfermería', permission: 'enfermeria', icon: <LocalHospitalOutlinedIcon fontSize="small" /> },
   ] },
 ];
 

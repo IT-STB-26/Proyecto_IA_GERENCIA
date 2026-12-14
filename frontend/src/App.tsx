@@ -19,6 +19,7 @@ import DescabezadoPage from './pages/DescabezadoPage';
 import ClasificadoPage from './pages/ClasificadoPage';
 import ExportacionesPage from './pages/ExportacionesPage';
 import PowerBIPage from './pages/PowerBIPage';
+import EnfermeriaPage from './pages/EnfermeriaPage';
 import PrestamosPage from './pages/PrestamosPage';
 import RankingsPage from './pages/RankingsPage';
 import ExecutiveReportsPage from './pages/ExecutiveReportsPage';
@@ -48,6 +49,7 @@ const PERMISO_POR_VISTA: Record<DashboardView, Permiso> = {
   'ordenes-compra': 'ordenes_compra',
   'inventario-fresco': 'inventario_fresco',
   prestamos: 'prestamos',
+  enfermeria: 'enfermeria',
   rendimientos: 'rendimientos',
   'resumen-procesos': 'resumen_procesos',
   'reportes-ejecutivos': 'reportes_ejecutivos',
@@ -71,6 +73,7 @@ const VIEW_ORDER: DashboardView[] = [
   'ordenes-compra',
   'inventario-fresco',
   'prestamos',
+  'enfermeria',
   'rendimientos',
   'resumen-procesos',
   'produccion-tiempo-real',
@@ -204,6 +207,8 @@ export default function App() {
           <PreloadPage canViewInventory={tienePermiso(user, 'inventario')} userId={user.id} onInventory={() => { setCurrentView('inventory'); persistView('inventory'); }} />
         ) : view === 'ordenes-compra' ? (
           <PurchaseOrdersPage userId={user.id} />
+        ) : view === 'enfermeria' ? (
+          <EnfermeriaPage />
         ) : view === 'prestamos' ? (
           <PrestamosPage />
         ) : view === 'rankings' ? (

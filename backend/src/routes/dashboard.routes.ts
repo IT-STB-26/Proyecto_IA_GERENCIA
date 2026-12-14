@@ -1,3 +1,4 @@
+import { enfermeriaFilters, getEnfermeriaDashboard } from '../services/enfermeria.service';
 import { getLiveProductionLines } from '../services/production-live.service';
 import { saveClassifiedLineMachines, saveIqfLineAssignments } from '../services/shared-config.service';
 import { compraMpFilters, getCompraMpGerencia, getCompraMpPeriods } from '../services/compra-mp-gerencia.service';
@@ -22,6 +23,13 @@ import { getProductionLive } from '../services/production-live.service';
 import { getEmployeeRankings } from '../services/rankings.service';
 
 const router = Router();
+router.get('/enfermeria/dashboard', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store, private');
+  res.set('Pragma', 'no-cache');
+  next();
+}, requirePermission('enfermeria'), asyncHandler(async (req, res) => {
+  res.json(await getEnfermeriaDashboard(enfermeriaFilters(req.query)));
+}));
 router.get('/compra-mp-gerencia/periodos', requirePermission('compra_mp_gerencia'), asyncHandler(async (req, res) => {
   const period = req.query.periodo;
   if (period !== 'dia' && period !== 'semana' && period !== 'mes') { res.status(400).json({ error: 'Período no válido.' }); return; }

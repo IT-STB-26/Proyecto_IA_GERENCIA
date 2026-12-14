@@ -26,6 +26,7 @@
     "reconcile:personal": "tsx src/scripts/reconcile-staff-report.ts",
     "test:ordenes-compra": "npm run build && node --test tests/purchase-orders.test.cjs",
     "test:reportes-ejecutivos": "npm run build && node --test tests/executive-reports.test.cjs",
+    "test:enfermeria": "npm run build && node --test tests/enfermeria.test.cjs",
     "test:compra-mp-gerencia": "npm run build && node --test tests/compra-mp-gerencia.test.cjs"
   },
   "dependencies": {

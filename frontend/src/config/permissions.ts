@@ -26,6 +26,7 @@ export const PERMISOS = [
   'ordenes_compra',
   'inventario_fresco',
   'prestamos',
+  'enfermeria',
   'rendimientos',
   'resumen_procesos',
   'reportes_ejecutivos',
@@ -61,6 +62,7 @@ export const PERMISO_LABELS: Record<Permiso, string> = {
   ordenes_compra: 'Órdenes de Compra',
   inventario_fresco: 'Inventario Fresco',
   prestamos: 'Préstamos',
+  enfermeria: 'Enfermería',
   rendimientos: 'Rendimientos',
   resumen_procesos: 'Productividad',
   reportes_ejecutivos: 'Reportes Ejecutivos',
@@ -106,6 +108,7 @@ export const PERMISO_AREAS: PermisoArea[] = [
     { permiso: 'ordenes_compra' }, { permiso: 'cargas' }, { permiso: 'exportaciones' },
   ] },
   { id: 'administracion', label: 'Administración', paginas: [{ permiso: 'prestamos' }, { permiso: 'usuarios' }] },
+  { id: 'otros', label: 'Otros', paginas: [{ permiso: 'enfermeria' }] },
   { id: 'herramientas', label: 'Herramientas', paginas: [{ permiso: 'asistente_ia' }, { permiso: 'detalles_desarrollador' }] },
 ];
 

@@ -26,6 +26,7 @@ export const PERMISOS = [
   'ordenes_compra',
   'inventario_fresco',
   'prestamos',
+  'enfermeria',
   'rendimientos',
   'resumen_procesos',
   'reportes_ejecutivos',

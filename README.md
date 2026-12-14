@@ -289,3 +289,13 @@ origen no se convierten en ceros ni reportes diarios parciales.
 Pruebas: `cd backend && npm run test:compra-mp-gerencia`.
 Conexión real: `COMPRA_MP_LIVE_TEST=true CACHE_ENABLED=false npm run test:compra-mp-gerencia`.
 Desde la raíz: `./backend/node_modules/.bin/tsx --test frontend/tests/compra-mp-gerencia.test.ts`.
+
+### Enfermería
+
+La página **Otros → Enfermería** requiere sesión y el permiso `enfermeria` (los administradores tienen acceso). Asigna este permiso desde Usuarios.
+
+Configura `ENFERMERIA_API_KEY` únicamente en el `.env` del backend o en las variables del servidor. Reinicia el backend después de configurar la clave. Nunca uses una variable `VITE_` para esta credencial.
+
+`GET /api/dashboard/enfermeria/dashboard` consulta `https://sso.esfseafood.com/api/enfermeria/dashboard` con Bearer, timeout de 30 segundos y sin redirecciones. Acepta `preset`, `desde`, `hasta`, `departamento` y `genero`; las fechas solo se envían para `custom`. No usa caché de servidor y responde `Cache-Control: no-store, private`. La página mantiene los datos solamente en memoria mientras permanece abierta, sin guardarlos en el almacenamiento del navegador ni en la caché de React Query.
+
+Las tarjetas, porcentajes, orden de series y filas se conservan como los entrega SSO. Los gráficos escalan los valores para su representación; el tooltip de columnas incluye detalle, series y total. Las pruebas de integración y transporte se ejecutan con `cd backend && npm run test:enfermeria`.
