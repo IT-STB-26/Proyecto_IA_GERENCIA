@@ -30,5 +30,5 @@ test('publica los cuatro procesos juntos y usa una sola caché para el conjunto'
   const result = await pending;
   assert.ok(['descabezado', 'clasificado', 'pelado', 'iqf'].every(key => result[key].ok));
   assert.ok(Number.isFinite(Date.parse(result.actualizado)));
-  assert.deepEqual(keys, ['produccion-tiempo-real:v6:lineas-clasificado-iqf']);
+  assert.deepEqual(keys, ['produccion-tiempo-real:v7:pelado-libras-completas']);
 });

@@ -1,6 +1,8 @@
-/** Alcance común de pelado: excluye la sala de Descabezado.
- * Incluye detalles marcados ANULADO para conciliar con el reporte operativo de total pelado. */
-export const PELADO_INCLUDED_RECORDS = `d.LIBRAS>0 AND k.ID_EMPLEADO>0 AND UPPER(LTRIM(RTRIM(COALESCE(s.NOMBRE_SALA, '')))) NOT LIKE '%DESCABEZADO%'`;
+/** El total de pelado incluye las libras registradas en cualquier sala.
+ * Incluye detalles marcados ANULADO para conciliar con el reporte operativo. */
+export const PELADO_INCLUDED_RECORDS = `d.LIBRAS>0 AND k.ID_EMPLEADO>0`;
+/** La distribución de salas y personal muestra Descabezado en su propio proceso. */
+export const PELADO_ROOM_FILTER = `UPPER(LTRIM(RTRIM(COALESCE(s.NOMBRE_SALA, '')))) NOT LIKE '%DESCABEZADO%'`;
 
 /** Uniones que necesita PELADO_INCLUDED_RECORDS (alias d = detalle). */
 export const PELADO_SCOPE_JOINS = `
@@ -312,7 +314,7 @@ WITH Registros AS (
   LEFT JOIN dbo.PES_EMPLEADOS_LINEAS k ON k.ID_EMPLEADOS_LINEA = d.ID_EMPLEADO_LINEA
   LEFT JOIN dbo.Cl_Turnos tr ON tr.IdTurno = d.ID_TURNO
   WHERE h.FECHA BETWEEN @Fecha_Inicial AND @Fecha_Final
-  AND ${PELADO_INCLUDED_RECORDS}
+  AND ${PELADO_INCLUDED_RECORDS} AND ${PELADO_ROOM_FILTER}
     AND (@Turno IS NULL OR UPPER(LTRIM(RTRIM(tr.Turno))) = @Turno)
 ), SalaDia AS (
   SELECT Dia, Sala, SUM(Libras) AS Libras,
@@ -389,7 +391,7 @@ LEFT JOIN dbo.PES_SALAS s ON s.ID_SALA = l.ID_SALA
 LEFT JOIN dbo.PES_EMPLEADOS_LINEAS k ON k.ID_EMPLEADOS_LINEA = d.ID_EMPLEADO_LINEA
 LEFT JOIN dbo.Cl_Turnos tr ON tr.IdTurno = d.ID_TURNO
 WHERE h.FECHA BETWEEN @Fecha_Inicial AND @Fecha_Final
-  AND ${PELADO_INCLUDED_RECORDS}
+  AND ${PELADO_INCLUDED_RECORDS} AND ${PELADO_ROOM_FILTER}
   AND (@Turno IS NULL OR UPPER(LTRIM(RTRIM(tr.Turno))) = @Turno)
 GROUP BY h.FECHA, COALESCE(s.NOMBRE_SALA, 'Sin sala'), k.ID_EMPLEADO
 OPTION (RECOMPILE);

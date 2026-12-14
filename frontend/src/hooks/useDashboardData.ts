@@ -174,8 +174,8 @@ export function useIqfLive() {
 
 export function usePeladoLibrasHoy() {
   const queryClient = useQueryClient();
-  const queryKey = ['dashboard', 'pelado-libras-hoy:sin-descabezado'] as const;
-  const cacheKey = browserCacheKey(['pelado-libras-hoy:sin-descabezado', 'current']);
+  const queryKey = ['dashboard', 'pelado-libras-hoy:todas-las-libras-v2'] as const;
+  const cacheKey = browserCacheKey(['pelado-libras-hoy:todas-las-libras-v2', 'current']);
   const cached = readBrowserCache<PeladoLibrasHoyResponse>(cacheKey, LIVE_REFRESH_INTERVAL_MS);
   const currentCache = cached?.data.estilos.every((estilo) => typeof estilo.librasPorHora === 'number')
     && typeof cached.data.ritmoUltimaHora?.libras === 'number' ? cached : null;
@@ -211,8 +211,8 @@ export function usePeladoLibrasHoy() {
  */
 export function usePeladoLibrasHoyTalla(enabled: boolean) {
   const queryClient = useQueryClient();
-  const queryKey = ['dashboard', 'pelado-libras-hoy-talla:sin-descabezado'] as const;
-  const cacheKey = browserCacheKey(['pelado-libras-hoy-talla:sin-descabezado', 'current']);
+  const queryKey = ['dashboard', 'pelado-libras-hoy-talla:todas-las-libras-v2'] as const;
+  const cacheKey = browserCacheKey(['pelado-libras-hoy-talla:todas-las-libras-v2', 'current']);
   const cached = readBrowserCache<PeladoLibrasHoyTallaResponse>(cacheKey, LIVE_REFRESH_INTERVAL_MS);
 
   const query = useQuery<PeladoLibrasHoyTallaResponse>({

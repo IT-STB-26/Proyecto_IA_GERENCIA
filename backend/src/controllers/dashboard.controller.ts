@@ -146,7 +146,7 @@ export async function getPeladoPorEstilo(req: Request, res: Response): Promise<v
   const forceRefresh = req.query.refresh === 'true';
   res.json(
     await withTtlCache(
-      JSON.stringify(['pelado-por-estilo:scope-v1', filters]),
+      JSON.stringify(['pelado-por-estilo:scope-v2-todas-las-libras', filters]),
       REPORT_CACHE_MS,
       () => dashboardService.getPeladoPorEstilo(filters),
       forceRefresh,
@@ -174,7 +174,7 @@ export async function getPeladoPorEstiloMes(req: Request, res: Response): Promis
   const forceRefresh = req.query.refresh === 'true';
   res.json(
     await withTtlCache(
-      JSON.stringify(['pelado-por-estilo-mes:scope-v1', filters.turno ?? '', meses]),
+      JSON.stringify(['pelado-por-estilo-mes:scope-v2-todas-las-libras', filters.turno ?? '', meses]),
       REPORT_CACHE_MS,
       () => dashboardService.getPeladoPorEstiloMes(filters, meses),
       forceRefresh,
@@ -202,7 +202,7 @@ export async function getPeladoPorTallaDia(req: Request, res: Response): Promise
   const forceRefresh = req.query.refresh === 'true';
   res.json(
     await withTtlCache(
-      JSON.stringify(['pelado-por-talla-dia:scope-v1', filters]),
+      JSON.stringify(['pelado-por-talla-dia:scope-v2-todas-las-libras', filters]),
       REPORT_CACHE_MS,
       () => dashboardService.getPeladoPorTallaDia(filters),
       forceRefresh,
@@ -216,7 +216,7 @@ export async function getPeladoPorTallaMes(req: Request, res: Response): Promise
   const forceRefresh = req.query.refresh === 'true';
   res.json(
     await withTtlCache(
-      JSON.stringify(['pelado-por-talla-mes:scope-v1', filters.turno ?? '', meses]),
+      JSON.stringify(['pelado-por-talla-mes:scope-v2-todas-las-libras', filters.turno ?? '', meses]),
       REPORT_CACHE_MS,
       () => dashboardService.getPeladoPorTallaMes(filters, meses),
       forceRefresh,
@@ -228,7 +228,7 @@ export async function getPeladoTiempoReal(req: Request, res: Response): Promise<
   const forceRefresh = req.query.refresh === 'true';
   res.json(
     await withTtlCache(
-      'pelado-tiempo-real:scope-v1',
+      'pelado-tiempo-real:scope-v2-todas-las-libras',
       LIVE_CACHE_MS,
       () => dashboardService.getPeladoTiempoReal(),
       forceRefresh,
@@ -240,7 +240,7 @@ export async function getPeladoLibrasHoy(req: Request, res: Response): Promise<v
   const forceRefresh = req.query.refresh === 'true';
   res.json(
     await withTtlCache(
-      'pelado-libras-hoy:scope-v2-sin-descabezado',
+      'pelado-libras-hoy:scope-v3-todas-las-libras',
       LIVE_CACHE_MS,
       () => dashboardService.getPeladoLibrasHoy(),
       forceRefresh,
@@ -252,7 +252,7 @@ export async function getPeladoLibrasHoyTalla(req: Request, res: Response): Prom
   const forceRefresh = req.query.refresh === 'true';
   res.json(
     await withTtlCache(
-      'pelado-libras-hoy-talla:scope-v2-sin-descabezado',
+      'pelado-libras-hoy-talla:scope-v3-todas-las-libras',
       LIVE_CACHE_MS,
       () => dashboardService.getPeladoLibrasHoyTalla(),
       forceRefresh,

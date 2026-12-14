@@ -21,6 +21,8 @@ import {
 import {
   PELADO_BY_DIMENSION_DAILY_QUERY,
   PELADO_TALLA_PERSONAL_RENDIMIENTO_QUERY,
+  PELADO_INCLUDED_RECORDS,
+  PELADO_ROOM_FILTER,
   PELADO_BY_DIMENSION_QUERY,
   PELADO_LIBRAS_HOY_ESTILOS_FALLBACK_QUERY,
   PELADO_LIBRAS_HOY_ESTILOS_QUERY,
@@ -756,9 +758,11 @@ export async function getPeladoLibrasHoyTalla(): Promise<PeladoLibrasHoyTallaRes
 export async function getPeladoPorSala(minHours: number | null = null, turno?: string, area: 'pelado' | 'descabezado' = 'pelado'): Promise<PeladoPorSalaResponse> {
   const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   // Libras por sala y por talla salen del mismo #PeladoDetalleIncluido congelado en SQL.
-  const query = area === 'descabezado'
-    ? PELADO_TALLA_PERSONAL_RENDIMIENTO_QUERY.replace("NOT LIKE '%DESCABEZADO%'", "LIKE '%DESCABEZADO%'")
-    : PELADO_TALLA_PERSONAL_RENDIMIENTO_QUERY;
+  const roomFilter = area === 'descabezado'
+    ? PELADO_ROOM_FILTER.replace('NOT LIKE', 'LIKE') : PELADO_ROOM_FILTER;
+  const query = PELADO_TALLA_PERSONAL_RENDIMIENTO_QUERY.replace(
+    PELADO_INCLUDED_RECORDS, `${PELADO_INCLUDED_RECORDS} AND ${roomFilter}`,
+  );
   const rows = await runStbQuery(query, [
     ...dateParams(dia, dia),
     { name: 'MinHours', type: sql.Decimal(5, 2), value: minHours },

@@ -74,7 +74,7 @@ async function section<T>(name: string, loader: () => Promise<T>): Promise<LiveS
 }
 
 export async function getProductionLive(forceRefresh = false) {
-  return withTtlCache('produccion-tiempo-real:v6:lineas-clasificado-iqf', PRODUCTION_LIVE_CACHE_MS, async () => {
+  return withTtlCache('produccion-tiempo-real:v7:pelado-libras-completas', PRODUCTION_LIVE_CACHE_MS, async () => {
     const personal = getLiveCheckCounts();
     const checks = () => personal;
     const [descabezado, clasificado, pelado, iqf] = await Promise.all([

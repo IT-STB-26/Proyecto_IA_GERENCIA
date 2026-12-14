@@ -35,9 +35,13 @@ test('detalle usa las libras incluidas, normaliza tallas y solo incorpora horas 
   assert.equal(mixed.rendimientosPersonas.length, 0);
 });
 
-test('todas las consultas de libras de pelado usan el mismo alcance (incluyendo anulados y excluyendo la sala de Descabezado)', () => {
+test('todas las consultas de libras de pelado usan el mismo alcance (incluyendo libras de todas las salas)', () => {
   const queries = require('../dist/services/stb.queries');
-  assert.match(queries.PELADO_INCLUDED_RECORDS, /NOT LIKE '%DESCABEZADO%'/);
+  assert.doesNotMatch(queries.PELADO_INCLUDED_RECORDS, /DESCABEZADO/);
+  assert.doesNotMatch(queries.PELADO_LIBRAS_HOY_QUERY, /NOT LIKE '%DESCABEZADO%'/);
+  assert.doesNotMatch(queries.PELADO_LIBRAS_HOY_TALLA_QUERY, /NOT LIKE '%DESCABEZADO%'/);
+  assert.match(queries.PELADO_POR_SALA_DIARIO_QUERY, /NOT LIKE '%DESCABEZADO%'/);
+  assert.match(queries.PELADO_POR_SALA_MENSUAL_QUERY, /NOT LIKE '%DESCABEZADO%'/);
   assert.doesNotMatch(queries.PELADO_INCLUDED_RECORDS, /ANULADO/);
   for (const name of [
     'PELADO_BY_DIMENSION_QUERY', 'PELADO_BY_DIMENSION_DAILY_QUERY', 'PELADO_LIBRAS_HOY_QUERY',
