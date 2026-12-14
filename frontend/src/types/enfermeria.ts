@@ -2,7 +2,7 @@ export interface EnfermeriaColumns {
   titulo?: string;
   etiquetas: string[];
   etiquetasDetalle?: string[];
-  series: { nombre: string; color: string; valores: number[] }[];
+  series: { genero?: string; nombre: string; color: string; valores: number[] }[];
 }
 export interface EnfermeriaBar { etiqueta: string; valor: number; porcentaje: number; color: string }
 export interface EnfermeriaDashboard {

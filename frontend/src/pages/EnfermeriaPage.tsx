@@ -8,6 +8,10 @@ import { isAxiosError } from 'axios';
 import { apiClient } from '../api/client';
 import type { EnfermeriaBar, EnfermeriaColumns, EnfermeriaDashboard } from '../types/enfermeria';
 
+const womenColor = '#db2777';
+const menColor = '#2563eb';
+const sexColor = (series: EnfermeriaColumns['series'][number]) => series.genero === 'F' || /mujer/i.test(series.nombre) ? womenColor : series.genero === 'M' || /hombre/i.test(series.nombre) ? menColor : series.color;
+
 const number = (value: number) => value.toLocaleString('es-HN');
 const decimal = (value: number) => value.toLocaleString('es-HN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const panel = { p: { xs: 1.5, sm: 2 }, borderRadius: 2, minWidth: 0 };
@@ -28,13 +32,13 @@ function Columns({ chart, height = 240 }: { chart: EnfermeriaColumns; height?: n
   const totals = chart.etiquetas.map((_, i) => chart.series.reduce((sum, series) => sum + series.valores[i], 0));
   const max = Math.max(1, ...totals);
   return <Box>
-    <Stack direction="row" spacing={2} mb={1}>{chart.series.map((series, i) => <Stack key={i} direction="row" alignItems="center" spacing={0.75}><Box sx={{ width: 10, height: 10, bgcolor: series.color, borderRadius: 1 }} /><Typography variant="caption">{series.nombre}</Typography></Stack>)}</Stack>
+    <Stack direction="row" spacing={2} mb={1}>{chart.series.map((series, i) => <Stack key={i} direction="row" alignItems="center" spacing={0.75}><Box sx={{ width: 10, height: 10, bgcolor: sexColor(series), borderRadius: 1 }} /><Typography variant="caption">{series.nombre}</Typography></Stack>)}</Stack>
     <Box sx={{ overflowX: 'auto' }}>
       <Box sx={{ height, minWidth: Math.max(240, chart.etiquetas.length * 32), display: 'flex', position: 'relative', pl: 4, pb: 4, pt: 1 }}>
         {[0, 0.25, 0.5, 0.75, 1].map(fraction => <Box key={fraction} sx={{ position: 'absolute', left: 32, right: 0, bottom: `calc(${32 - 40 * fraction}px + ${fraction * 100}%)`, borderTop: 1, borderColor: 'divider', pointerEvents: 'none' }}><Typography variant="caption" color="text.secondary" sx={{ position: 'absolute', right: '100%', pr: 0.5, transform: 'translateY(-50%)' }}>{number(max * fraction)}</Typography></Box>)}
         {chart.etiquetas.map((label, index) => <Tooltip key={index} arrow title={<Box><Typography variant="caption" fontWeight={700}>{chart.etiquetasDetalle?.[index] ?? label}</Typography>{chart.series.map((series, i) => <Typography variant="caption" display="block" key={i}>{series.nombre}: {number(series.valores[index])}</Typography>)}<Typography variant="caption" display="block" fontWeight={700}>Total: {number(totals[index])}</Typography></Box>}>
           <Box tabIndex={0} aria-label={`${chart.etiquetasDetalle?.[index] ?? label}: ${chart.series.map(s => `${s.nombre} ${number(s.valores[index])}`).join(', ')}. Total ${number(totals[index])}`} sx={{ flex: 1, minWidth: 0, height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexDirection: 'column', position: 'relative', zIndex: 1 }}>
-            <Box sx={{ height: `${totals[index] / max * 100}%`, width: '65%', maxWidth: 48, display: 'flex', flexDirection: 'column-reverse', overflow: 'hidden', borderRadius: '4px 4px 0 0' }}>{chart.series.map((series, i) => <Box key={i} sx={{ height: `${totals[index] ? series.valores[index] / totals[index] * 100 : 0}%`, bgcolor: series.color, flexShrink: 0 }} />)}</Box>
+            <Box sx={{ height: `${totals[index] / max * 100}%`, width: '65%', maxWidth: 48, display: 'flex', flexDirection: 'column-reverse', overflow: 'hidden', borderRadius: '4px 4px 0 0' }}>{chart.series.map((series, i) => <Box key={i} sx={{ height: `${totals[index] ? series.valores[index] / totals[index] * 100 : 0}%`, bgcolor: sexColor(series), flexShrink: 0 }} />)}</Box>
             <Typography variant="caption" color="text.secondary" sx={{ position: 'absolute', top: '100%', pt: 1, whiteSpace: 'nowrap', fontSize: 10 }}>{label}</Typography>
           </Box>
         </Tooltip>)}
@@ -96,7 +100,7 @@ export default function EnfermeriaPage() {
     {loading && <LinearProgress aria-label="Cargando Enfermería" />}
     {error && <Alert severity="error" action={<Button color="inherit" onClick={() => setRetry(v => v + 1)}>Reintentar</Button>}>{error}</Alert>}
     {data && <>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(5, minmax(0, 1fr))' }, gap: 1 }}>{cards.map(([title, value, sub], index) => <Paper variant="outlined" key={title} sx={{ p: 1.25, borderRadius: 2, minWidth: 0, gridColumn: { xs: index === 4 ? '1 / -1' : 'auto', md: 'auto' } }}><Typography color="text.secondary" fontWeight={700} sx={{ fontSize: 11, lineHeight: 1.3 }}>{title}</Typography><Typography sx={{ fontSize: { xs: 21, xl: 24 }, lineHeight: 1.2, fontWeight: 800, my: 0.5, overflowWrap: 'anywhere' }}>{value}</Typography><Typography color="text.secondary" sx={{ fontSize: 10, lineHeight: 1.3 }}>{sub}</Typography></Paper>)}</Box>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(5, minmax(0, 1fr))' }, gap: 1 }}>{cards.map(([title, value, sub], index) => <Paper variant="outlined" key={title} sx={{ p: 1.25, borderRadius: 2, minWidth: 0, textAlign: 'center', display: 'flex', flexDirection: 'column', justifyContent: 'center', gridColumn: { xs: index === 4 ? '1 / -1' : 'auto', md: 'auto' } }}><Typography color="text.secondary" fontWeight={700} sx={{ fontSize: 11, lineHeight: 1.3 }}>{title}</Typography><Typography sx={{ fontSize: { xs: 21, xl: 24 }, lineHeight: 1.2, fontWeight: 800, my: 0.5, overflowWrap: 'anywhere' }}>{index === 4 && i ? <><Box component="span" sx={{ color: womenColor }}>{number(i.sexo.porcentajeMujeres)}%</Box> · <Box component="span" sx={{ color: menColor }}>{number(i.sexo.porcentajeHombres)}%</Box></> : value}</Typography><Typography color="text.secondary" sx={{ fontSize: 10, lineHeight: 1.3 }}>{index === 4 && i ? <><Box component="span" sx={{ color: womenColor }}>{number(i.sexo.mujeres)} mujeres</Box> · <Box component="span" sx={{ color: menColor }}>{number(i.sexo.hombres)} hombres</Box></> : sub}</Typography></Paper>)}</Box>
       {!data.hayDatos ? <Paper variant="outlined" sx={{ ...panel, py: 5, textAlign: 'center' }}><Typography>No hay consultas en el periodo seleccionado.</Typography></Paper> : g && <>
         <Paper variant="outlined" sx={panel}><Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" mb={2} spacing={1}><Typography fontWeight={700}>{g.evolucion.titulo}</Typography><Typography variant="caption" color="text.secondary"><Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Pase el cursor sobre las columnas para ver el detalle</Box><Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>Mantén pulsada una columna para ver el detalle. Desliza para ver más.</Box></Typography></Stack><Columns chart={g.evolucion} /></Paper>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
