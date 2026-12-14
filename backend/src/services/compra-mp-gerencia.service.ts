@@ -47,7 +47,7 @@ export function normalizeCompraMpMonthly(payload: unknown): CompraMpMonthly {
   const filas = list(body.filas).map(value => {
     const row = object(value); const mes = text(row.mes);
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) throw invalid();
-    return { mes, proveedor_id: text(row.proveedor_id), proveedor: text(row.proveedor), gramaje: text(row.gramaje), talla: text(row.talla), codigos: integer(row.codigos),
+    return { mes, proveedor_id: text(row.proveedor_id), proveedor: text(row.proveedor), gramaje: row.gramaje === null ? 'Sin gramaje' : text(row.gramaje), talla: text(row.talla), codigos: integer(row.codigos),
       ...totals(row), precio_promedio_usd_lb_wso: optionalNum(row.precio_promedio_usd_lb_wso), lbs_wso_precio_compromiso: num(row.lbs_wso_precio_compromiso), lbs_wso_precio_factura: num(row.lbs_wso_precio_factura) };
   });
   return { ...metadata(body), cantidad: filas.length, filas, totales: totals(object(body.totales)) };

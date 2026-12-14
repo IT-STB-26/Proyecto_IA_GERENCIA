@@ -23,6 +23,14 @@ test('Compras conserva montos, precios ponderados y libras sin precio enviados p
  for(const payload of [{},null,[],{...monthly,filas:[{...row,monto_usd:'202.5'}]},{...monthly,filas:[{...row,mes:'2026-13'}]}]) assert.throws(()=>service.normalizeCompraMpMonthly(payload),error=>error.statusCode===502);
  assert.equal(service.normalizeCompraMpMonthly({...monthly,filas:[],totales:{lbs_wso:0,lbs_hoso:0,monto_usd:0,lbs_wso_sin_precio:0}}).cantidad,0);
 });
+test('Mensual admite gramaje nulo del origen sin perder filas, libras ni costos',()=>{
+ const source={...row,gramaje:null};
+ const data=service.normalizeCompraMpMonthly({...monthly,filas:[row,source]});
+ assert.equal(data.cantidad,2);
+ assert.deepEqual(data.filas[1],{...source,gramaje:'Sin gramaje'});
+ assert.deepEqual(data.totales,monthly.totales);
+ for(const gramaje of [undefined,{},42]) assert.throws(()=>service.normalizeCompraMpMonthly({...monthly,filas:[{...row,gramaje}]}),error=>error.statusCode===502);
+});
 test('Compromisos conserva null por talla, negativos por sobreentrega y cumplimiento mayor a 100',()=>{
  const data=service.normalizeCompraMpCommitments({vista:'pedido',compromisos:[commitment]});
  assert.equal(data.compromisos[0].tallas[0].lbs_acordadas,null);assert.equal(data.compromisos[0].tallas[0].lbs_pendientes,null);
