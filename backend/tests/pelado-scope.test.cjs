@@ -40,8 +40,8 @@ test('todas las consultas de libras de pelado usan el mismo alcance (incluyendo 
   assert.doesNotMatch(queries.PELADO_INCLUDED_RECORDS, /DESCABEZADO/);
   assert.doesNotMatch(queries.PELADO_LIBRAS_HOY_QUERY, /NOT LIKE '%DESCABEZADO%'/);
   assert.doesNotMatch(queries.PELADO_LIBRAS_HOY_TALLA_QUERY, /NOT LIKE '%DESCABEZADO%'/);
-  assert.match(queries.PELADO_POR_SALA_DIARIO_QUERY, /NOT LIKE '%DESCABEZADO%'/);
-  assert.match(queries.PELADO_POR_SALA_MENSUAL_QUERY, /NOT LIKE '%DESCABEZADO%'/);
+  assert.doesNotMatch(queries.PELADO_POR_SALA_DIARIO_QUERY, /DESCABEZADO/);
+  assert.doesNotMatch(queries.PELADO_POR_SALA_MENSUAL_QUERY, /DESCABEZADO/);
   assert.doesNotMatch(queries.PELADO_INCLUDED_RECORDS, /ANULADO/);
   for (const name of [
     'PELADO_BY_DIMENSION_QUERY', 'PELADO_BY_DIMENSION_DAILY_QUERY', 'PELADO_LIBRAS_HOY_QUERY',

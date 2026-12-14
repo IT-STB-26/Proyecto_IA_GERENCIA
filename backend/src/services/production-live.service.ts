@@ -84,7 +84,7 @@ export async function getProductionLive(forceRefresh = false) {
         return { resumen, maquinas: porMaquina.maquinas, personasPorMaquina: personal.maquinas };
       }),
       section('pelado', async () => {
-        const [hoy, metaDiaria, salas] = await Promise.all([getPeladoLibrasHoy(), getPeelingDailyGoal(), getPeladoPorSala()]);
+        const [hoy, metaDiaria, salas] = await Promise.all([getPeladoLibrasHoy(), getPeelingDailyGoal(), getPeladoPorSala(null, undefined, 'pelado')]);
         return { hoy, metaDiaria, salas: salas.salas };
       }),
       section('IQF', async () => {

@@ -243,8 +243,8 @@ export function usePeladoLibrasHoyTalla(enabled: boolean) {
 
 export function usePeladoPorSala(minHours: number | null = null, turno = '', enabled = true) {
   const queryClient = useQueryClient();
-  const queryKey = ['dashboard', 'pelado-por-sala:snapshot-v4-sin-descabezado', minHours, turno] as const;
-  const cacheKey = browserCacheKey(['pelado-por-sala:snapshot-v4-sin-descabezado', minHours, turno]);
+  const queryKey = ['dashboard', 'pelado-por-sala:snapshot-v5-todas', minHours, turno] as const;
+  const cacheKey = browserCacheKey(['pelado-por-sala:snapshot-v5-todas', minHours, turno]);
   const cached = readBrowserCache<PeladoPorSalaResponse>(cacheKey, LIVE_REFRESH_INTERVAL_MS);
   const currentCache = Array.isArray(cached?.data.detalleTallas) && cached?.data.salas.every((sala) => typeof sala.horasTrabajadas === 'number' && Array.isArray(sala.tallasHoy)) ? cached : null;
 

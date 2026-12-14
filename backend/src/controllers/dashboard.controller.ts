@@ -266,7 +266,7 @@ export async function getPeladoPorSala(req: Request, res: Response): Promise<voi
   const turno = req.query.turno ? String(req.query.turno) : undefined;
   if (turno && !TURN_REGEX.test(turno)) throw new ApiError(400, 'turno debe ser A, B, Turno A o Turno B');
   res.json(await withTtlCache(
-    JSON.stringify(['pelado-por-sala:snapshot-v4-sin-descabezado', minHours, turno ?? '']), LIVE_CACHE_MS,
+    JSON.stringify(['pelado-por-sala:snapshot-v5-todas', minHours, turno ?? '']), LIVE_CACHE_MS,
     () => dashboardService.getPeladoPorSala(minHours, turno), req.query.refresh === 'true',
   ));
 }
@@ -280,7 +280,7 @@ export async function getPeladoPorSalaDiario(req: Request, res: Response): Promi
     throw new ApiError(400, 'minHours debe estar entre 0 y 24');
   }
   res.json(await withTtlCache(
-    JSON.stringify([period === 'mes' ? 'pelado-por-sala-diario:mensual-scope-v4-sin-descabezado' : 'pelado-por-sala-diario:periodos-scope-v3-sin-descabezado', period, filters, minHours]),
+    JSON.stringify([period === 'mes' ? 'pelado-por-sala-diario:mensual-scope-v5-todas' : 'pelado-por-sala-diario:periodos-scope-v4-todas', period, filters, minHours]),
     REPORT_CACHE_MS,
     () => dashboardService.getPeladoPorSalaDiario(filters, minHours, period),
     req.query.refresh === 'true',

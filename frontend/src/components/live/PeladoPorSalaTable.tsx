@@ -135,7 +135,7 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange }: { userI
   const { data, isLoading, isError, error, dataUpdatedAt } = usePeladoPorSala(hoursThreshold, filters.turno);
   const validHours = minHours === '' || (Number.isFinite(parsedHours) && parsedHours >= 0 && parsedHours <= 24);
   const dailyQuery = useQuery<SalaDailyRow[]>({
-    queryKey: [vista === 'mes' ? 'pelado-por-sala-diario:mensual-scope-v3' : 'pelado-por-sala-diario:periodos-scope-v2', vista, reportFilters, hoursThreshold],
+    queryKey: [vista === 'mes' ? 'pelado-por-sala-diario:mensual-scope-v5-todas' : 'pelado-por-sala-diario:periodos-scope-v4-todas', vista, reportFilters, hoursThreshold],
     queryFn: async ({ signal }) => (await apiClient.get<SalaDailyRow[]>('/dashboard/pelado-por-sala-diario', {
       params: { ...reportFilters, periodo: vista === 'salas' ? 'dia' : vista, minHours: hoursThreshold ?? undefined },
       signal,
@@ -181,7 +181,7 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange }: { userI
     }, 300);
     return () => window.clearTimeout(timeout);
   }, [minHours, preferencesUserId, userId, validHours]);
-  const salasPelado = (data?.salas ?? []).filter(sala => !/descabezado/i.test(sala.sala));
+  const salasPelado = (data?.salas ?? []);
   const salas = [...salasPelado]
     .filter((sala) => hoursThreshold === null || sala.horasTrabajadas > hoursThreshold)
     .sort((a, b) => rendimiento(b) - rendimiento(a) || salaNum(a.sala) - salaNum(b.sala) || a.sala.localeCompare(b.sala));
