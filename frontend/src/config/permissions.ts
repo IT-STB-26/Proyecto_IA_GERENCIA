@@ -107,8 +107,8 @@ export const PERMISO_AREAS: PermisoArea[] = [
     { permiso: 'inventario_pt', internos: [{ permiso: 'categorizar_clientes_pt', label: 'Categorizar clientes' }, { permiso: 'ordenar_estilos_inventario', label: 'Ordenar estilos' }] },
     { permiso: 'ordenes_compra' }, { permiso: 'cargas' }, { permiso: 'exportaciones' },
   ] },
-  { id: 'administracion', label: 'Administración', paginas: [{ permiso: 'prestamos' }, { permiso: 'usuarios' }] },
-  { id: 'otros', label: 'Otros', paginas: [{ permiso: 'enfermeria' }] },
+  { id: 'administracion', label: 'Administración', paginas: [{ permiso: 'prestamos' }, { permiso: 'enfermeria' }] },
+  { id: 'cuenta', label: 'Cuenta', paginas: [{ permiso: 'usuarios' }] },
   { id: 'herramientas', label: 'Herramientas', paginas: [{ permiso: 'asistente_ia' }, { permiso: 'detalles_desarrollador' }] },
 ];
 

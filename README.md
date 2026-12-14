@@ -292,7 +292,7 @@ Desde la raíz: `./backend/node_modules/.bin/tsx --test frontend/tests/compra-mp
 
 ### Enfermería
 
-La página **Otros → Enfermería** requiere sesión y el permiso `enfermeria` (los administradores tienen acceso). Asigna este permiso desde Usuarios.
+La página **Administración → Enfermería** requiere sesión y el permiso `enfermeria` (los administradores tienen acceso). Asigna este permiso desde Usuarios.
 
 Configura `ENFERMERIA_API_KEY` únicamente en el `.env` del backend o en las variables del servidor. Reinicia el backend después de configurar la clave. Nunca uses una variable `VITE_` para esta credencial.
 

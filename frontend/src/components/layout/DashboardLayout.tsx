@@ -52,7 +52,6 @@ import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined';
 import SpeedOutlinedIcon from '@mui/icons-material/SpeedOutlined';
 import MonitorHeartOutlinedIcon from '@mui/icons-material/MonitorHeartOutlined';
 import LocalHospitalOutlinedIcon from '@mui/icons-material/LocalHospitalOutlined';
-import MoreHorizOutlinedIcon from '@mui/icons-material/MoreHorizOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { Menu, MenuItem } from '@mui/material';
 import { AuthUser } from '../../types/auth';
@@ -131,9 +130,6 @@ const NAVIGATION_GROUPS: NavigationGroup[] = [
   ] },
   { id: 'administracion', label: 'Administración', icon: <PeopleOutlineIcon fontSize="small" />, items: [
     { view: 'prestamos', label: 'Préstamos', permission: 'prestamos', icon: <AccountBalanceOutlinedIcon fontSize="small" /> },
-    { view: 'users', label: 'Usuarios', permission: 'usuarios', icon: <PeopleOutlineIcon fontSize="small" /> },
-  ] },
-  { id: 'otros', label: 'Otros', icon: <MoreHorizOutlinedIcon fontSize="small" />, items: [
     { view: 'enfermeria', label: 'Enfermería', permission: 'enfermeria', icon: <LocalHospitalOutlinedIcon fontSize="small" /> },
   ] },
 ];
@@ -255,6 +251,16 @@ export default function DashboardLayout({
             </Box>
           )}
         </Box>
+        {tienePermiso(user, 'usuarios') && (
+          <Tooltip title={expanded ? '' : 'Usuarios'} placement="right">
+            <ListItemButton selected={currentView === 'users'} onClick={() => navigate('users')} aria-label="Usuarios" sx={{ minHeight: 44, px: 1.25, borderRadius: 1 }}>
+              <ListItemIcon sx={{ minWidth: expanded ? 36 : 0, justifyContent: 'center', color: currentView === 'users' ? 'primary.main' : 'text.secondary' }}>
+                <PeopleOutlineIcon fontSize="small" />
+              </ListItemIcon>
+              {expanded && <ListItemText primary="Usuarios" primaryTypographyProps={{ fontWeight: 700, fontSize: 13 }} />}
+            </ListItemButton>
+          </Tooltip>
+        )}
         <Tooltip title={expanded ? '' : 'Cerrar sesión'} placement="right">
           <ListItemButton onClick={onLogout} sx={{ minHeight: 40, px: 1.25, borderRadius: 1 }}>
             <ListItemIcon sx={{ minWidth: expanded ? 36 : 0, justifyContent: 'center' }}>
