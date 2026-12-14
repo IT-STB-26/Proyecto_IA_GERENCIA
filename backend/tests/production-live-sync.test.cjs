@@ -10,7 +10,10 @@ test('publica los cuatro procesos juntos y usa una sola caché para el conjunto'
   stub('../dist/services/dashboard.service', {
     getIqfTiempoReal: () => iqf,
     getPeladoLibrasHoy: async () => ({ total: 10 }),
-    getPeladoPorSala: async () => ({ salas: [] }),
+    getPeladoPorSala: async (_minHours, _turno, area) => {
+      assert.equal(area, 'todas');
+      return { salas: [{ sala: 'SALA DESCABEZADO', personasActivas: 107 }] };
+    },
   });
   stub('../dist/services/procesos.service', {
     getDescabezadoResumen: async () => ({ personasDia: 5 }),
@@ -30,5 +33,6 @@ test('publica los cuatro procesos juntos y usa una sola caché para el conjunto'
   const result = await pending;
   assert.ok(['descabezado', 'clasificado', 'pelado', 'iqf'].every(key => result[key].ok));
   assert.ok(Number.isFinite(Date.parse(result.actualizado)));
-  assert.deepEqual(keys, ['produccion-tiempo-real:v7:pelado-libras-completas']);
+  assert.deepEqual(result.pelado.data.salas, [{ sala: 'SALA DESCABEZADO', personasActivas: 107 }]);
+  assert.deepEqual(keys, ['produccion-tiempo-real:v8:pelado-todas-las-salas']);
 });

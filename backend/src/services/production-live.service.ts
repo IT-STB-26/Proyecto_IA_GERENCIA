@@ -74,7 +74,7 @@ async function section<T>(name: string, loader: () => Promise<T>): Promise<LiveS
 }
 
 export async function getProductionLive(forceRefresh = false) {
-  return withTtlCache('produccion-tiempo-real:v7:pelado-libras-completas', PRODUCTION_LIVE_CACHE_MS, async () => {
+  return withTtlCache('produccion-tiempo-real:v8:pelado-todas-las-salas', PRODUCTION_LIVE_CACHE_MS, async () => {
     const personal = getLiveCheckCounts();
     const checks = () => personal;
     const [descabezado, clasificado, pelado, iqf] = await Promise.all([
@@ -84,7 +84,7 @@ export async function getProductionLive(forceRefresh = false) {
         return { resumen, maquinas: porMaquina.maquinas, personasPorMaquina: personal.maquinas };
       }),
       section('pelado', async () => {
-        const [hoy, metaDiaria, salas] = await Promise.all([getPeladoLibrasHoy(), getPeelingDailyGoal(), getPeladoPorSala(null, undefined, 'pelado')]);
+        const [hoy, metaDiaria, salas] = await Promise.all([getPeladoLibrasHoy(), getPeelingDailyGoal(), getPeladoPorSala(null, undefined, 'todas')]);
         return { hoy, metaDiaria, salas: salas.salas };
       }),
       section('IQF', async () => {
