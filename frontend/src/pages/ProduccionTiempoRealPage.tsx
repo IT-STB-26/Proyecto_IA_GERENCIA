@@ -1,8 +1,8 @@
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import { fetchProduccionTiempoReal } from '../api/dashboard.api';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../api/client';
-import { ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { keyframes } from '@emotion/react';
 import { Alert, Autocomplete, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Box, Chip, LinearProgress, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import SetMealOutlinedIcon from '@mui/icons-material/SetMealOutlined';
@@ -147,24 +147,47 @@ function ProductionLineSettings({ area = 'clasificado' }: { area?: 'clasificado'
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const client = useQueryClient();
-  const query = useQuery({ queryKey: ['live-line-assignments-v4-area', area], enabled: open, refetchOnWindowFocus: false, refetchOnReconnect: false, queryFn: async () => {
-    const { data } = await apiClient.get<{ activities: { id: number; nombre: string; area: string }[]; mapping: Record<string, number> }>(endpoint);
-    setMapping(data.mapping);
-    return data;
-  } });
+  type Assignments = { activities: { id: number; nombre: string; area: string }[]; mapping: Record<string, number> };
+  const [query, setQuery] = useState<{ data?: Assignments; isError: boolean; isFetching: boolean }>({ isError: false, isFetching: false });
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    setMapping({}); setError(''); setSelectedArea(area.toUpperCase());
+    setQuery({ isError: false, isFetching: true });
+    apiClient.get<Assignments>(endpoint, { signal: controller.signal }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      setMapping({ ...data.mapping });
+      setQuery({ data, isError: false, isFetching: false });
+    }).catch(() => {
+      if (!controller.signal.aborted) setQuery({ isError: true, isFetching: false });
+    });
+    return () => controller.abort();
+  }, [open, endpoint, area]);
+  const close = () => {
+    if (saving) return;
+    setOpen(false); setMapping({}); setError('');
+    setQuery({ isError: false, isFetching: false });
+  };
   const availableAreas = [...new Set((query.data?.activities ?? []).map(line => line.area))].sort();
   const save = async () => {
     setSaving(true); setError('');
     try {
       await apiClient.put(endpoint, { mapping });
-      client.setQueryData(['dashboard', 'produccion-tiempo-real'], await fetchProduccionTiempoReal(true));
-      setOpen(false);
+      setOpen(false); setMapping({});
+      setQuery({ isError: false, isFetching: false });
+      // Saving is complete. Refresh independently so slow production reads do not
+      // block this dialog or turn a successful write into an apparent failure.
+      void client.cancelQueries({ queryKey: ['dashboard', 'produccion-tiempo-real'], exact: true })
+        .then(() => client.fetchQuery({
+          queryKey: ['dashboard', 'produccion-tiempo-real'],
+          queryFn: () => fetchProduccionTiempoReal(true), staleTime: 0,
+        })).catch(() => { /* The live query reports refresh errors and retries on its normal interval. */ });
     } catch { setError('No se pudo guardar la asignación. Intenta de nuevo.'); }
     finally { setSaving(false); }
   };
   return <>
     <Button size="small" variant="text" sx={{ alignSelf: 'flex-start', textTransform: 'none', fontWeight: 700 }} onClick={() => setOpen(true)}>{isIqf ? 'Asignar líneas a IQF' : 'Asignar líneas a Clasificado'}</Button>
-    <Dialog open={open} onClose={() => !saving && setOpen(false)} fullWidth maxWidth="md">
+    <Dialog open={open} onClose={close} fullWidth maxWidth="md">
       <DialogTitle>{isIqf ? 'Líneas de producción por IQF' : 'Líneas de producción por máquina · Clasificado'}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" mb={2}>Selecciona {isIqf ? 'las líneas de producción de cada IQF' : 'las líneas de producción de cada máquina'}. Al asignar una opción, desaparece de las listas de los otros dos equipos. Si la quitas, vuelve a estar disponible. La asignación se comparte con todos los usuarios. Las personas se cuentan por su último chequeo vigente.</Typography>
@@ -197,7 +220,7 @@ function ProductionLineSettings({ area = 'clasificado' }: { area?: 'clasificado'
         </Box>)}
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
       </DialogContent>
-      <DialogActions><Button disabled={saving} onClick={() => setOpen(false)}>Cancelar</Button><Button disabled={!query.data || saving} onClick={save}>Guardar</Button></DialogActions>
+      <DialogActions><Button disabled={saving} onClick={close}>Cancelar</Button><Button disabled={!query.data || saving} onClick={save}>{saving ? 'Guardando…' : 'Guardar'}</Button></DialogActions>
     </Dialog>
   </>;
 }
