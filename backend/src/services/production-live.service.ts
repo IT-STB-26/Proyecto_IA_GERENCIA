@@ -1,16 +1,20 @@
 import { withTtlCache } from '../utils/ttlCache';
 import { getIqfTiempoReal, getPeladoLibrasHoy, getPeladoPorSala } from './dashboard.service';
 import { getClasificadoPorMaquinaHoy, getClasificadoResumen, getDescabezadoResumen } from './procesos.service';
-import { getClassifiedActivityMachines, getIqfActivityAssignments, getPeelingDailyGoal } from './shared-config.service';
+import { getClassifiedLineMachines, getIqfLineAssignments, getPeelingDailyGoal } from './shared-config.service';
 
 import { runStbQuery } from './stb.service';
 import { STAFF_CHECKS_FROM } from './production-staff.queries';
 import { pickNumber, pickString } from '../utils/rows';
 
-export async function getLiveActivities(area: 'clasificado' | 'iqf' = 'clasificado') {
+export async function getLiveProductionLines(area: 'clasificado' | 'iqf' = 'clasificado') {
   const [activities, mapping] = await Promise.all([
-    runStbQuery('SELECT IdActividad id, Actividad nombre FROM dbo.Dcp_Actividades ORDER BY Actividad', []),
-    area === 'iqf' ? getIqfActivityAssignments() : getClassifiedActivityMachines(),
+    runStbQuery(`SELECT l.IdLineaProduccion id, l.LineaProduccion nombre,
+      COALESCE(NULLIF(UPPER(LTRIM(RTRIM(p.NOMBRE_PROCESO))), ''), 'SIN ÁREA') area
+      FROM dbo.dcp_LineasProduccion l
+      LEFT JOIN dbo.DCP_PROCESOS p ON p.ID_PROCESO = l.IdProceso
+      ORDER BY area, l.LineaProduccion`, []),
+    area === 'iqf' ? getIqfLineAssignments() : getClassifiedLineMachines(),
   ]);
   return { activities, mapping };
 }
@@ -19,15 +23,15 @@ export async function getLiveCheckCounts() {
   const [rows, mapping, iqfMapping] = await Promise.all([
     runStbQuery(`
       DECLARE @Now datetime = CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Central America Standard Time' AS datetime);
-      SELECT d.IdEmpleado, d.idActividad, l.IQF, CONVERT(varchar(8),d.HoraHasta,108) Salida, CONVERT(varchar(8),@Now,108) Corte,
+      SELECT d.IdEmpleado, d.idActividad, h.IdLineaProduccion, CONVERT(varchar(8),d.HoraHasta,108) Salida, CONVERT(varchar(8),@Now,108) Corte,
         ROW_NUMBER() OVER (PARTITION BY d.IdEmpleado ORDER BY d.HoraDesde DESC, d.IdPagoGrupalAsistenciaDetalle DESC) Orden
       ${STAFF_CHECKS_FROM}
       WHERE h.Fecha >= CAST(@Now AS date) AND h.Fecha < DATEADD(day, 1, CAST(@Now AS date))
         AND d.HoraDesde IS NOT NULL AND d.HoraDesde <= CAST(@Now AS time)
 
     `, []),
-    getClassifiedActivityMachines(),
-    getIqfActivityAssignments(),
+    getClassifiedLineMachines(),
+    getIqfLineAssignments(),
   ]);
   return countLiveChecks(rows, mapping, iqfMapping);
 }
@@ -38,9 +42,9 @@ export function countLiveChecks(rows: import('./sql.service').SqlRow[], mapping:
   for (const row of rows.filter(row => pickNumber(row, 'Orden') === 1)) {
     const exit = pickString(row, 'Salida');
     if (exit && exit <= pickString(row, 'Corte')) continue;
-    const machine = mapping[String(pickNumber(row, 'idActividad'))];
+    const machine = mapping[String(pickNumber(row, 'IdLineaProduccion'))];
     if (machine) maquinas[machine - 1].personas++;
-    const iqf = iqfMapping[String(pickNumber(row, 'idActividad'))];
+    const iqf = iqfMapping[String(pickNumber(row, 'IdLineaProduccion'))];
     if ([1, 2, 3].includes(iqf)) iqfs[iqf - 1].personas++;
   }
   return { maquinas, iqfs };
@@ -54,7 +58,7 @@ export function countLiveChecks(rows: import('./sql.service').SqlRow[], mapping:
  * respuesta con una hora de actualización común. La caché conserva el
  * conjunto completo, sin renovaciones independientes por proceso.
  */
-export const PRODUCTION_LIVE_CACHE_MS = 5_000;
+export const PRODUCTION_LIVE_CACHE_MS = 30_000;
 
 export type LiveSection<T> =
   | { ok: true; data: T }
@@ -70,7 +74,7 @@ async function section<T>(name: string, loader: () => Promise<T>): Promise<LiveS
 }
 
 export async function getProductionLive(forceRefresh = false) {
-  return withTtlCache('produccion-tiempo-real:v4:actividades-iqf', PRODUCTION_LIVE_CACHE_MS, async () => {
+  return withTtlCache('produccion-tiempo-real:v6:lineas-clasificado-iqf', PRODUCTION_LIVE_CACHE_MS, async () => {
     const personal = getLiveCheckCounts();
     const checks = () => personal;
     const [descabezado, clasificado, pelado, iqf] = await Promise.all([

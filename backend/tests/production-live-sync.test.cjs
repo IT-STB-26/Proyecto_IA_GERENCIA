@@ -18,7 +18,7 @@ test('publica los cuatro procesos juntos y usa una sola caché para el conjunto'
     getClasificadoPorMaquinaHoy: async () => ({ maquinas: [] }),
   });
   stub('../dist/services/shared-config.service', {
-    getIqfActivityAssignments: async () => ({}), getClassifiedActivityMachines: async () => ({}), getPeelingDailyGoal: async () => null,
+    getIqfLineAssignments: async () => ({}), getClassifiedLineMachines: async () => ({}), getPeelingDailyGoal: async () => null,
   });
   stub('../dist/services/stb.service', { runStbQuery: async () => [] });
   const { getProductionLive } = require('../dist/services/production-live.service');
@@ -30,5 +30,5 @@ test('publica los cuatro procesos juntos y usa una sola caché para el conjunto'
   const result = await pending;
   assert.ok(['descabezado', 'clasificado', 'pelado', 'iqf'].every(key => result[key].ok));
   assert.ok(Number.isFinite(Date.parse(result.actualizado)));
-  assert.deepEqual(keys, ['produccion-tiempo-real:v4:actividades-iqf']);
+  assert.deepEqual(keys, ['produccion-tiempo-real:v6:lineas-clasificado-iqf']);
 });

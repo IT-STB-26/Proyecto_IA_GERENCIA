@@ -105,7 +105,7 @@ const PAGE_DEV_DETAILS: Record<DashboardView, PageDevDetails> = {
 
   'produccion-tiempo-real': {
     title: 'Producción en tiempo real',
-    summary: 'Contadores del día de Descabezado, Clasificado, Pelado e IQF en una sola consulta, refrescada cada 5 s.',
+    summary: 'Contadores del día de Descabezado, Clasificado, Pelado e IQF en una sola consulta, refrescada cada 30 s.',
     blocks: [
       {
         heading: 'Endpoint',

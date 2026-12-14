@@ -28,8 +28,8 @@ import { getDateFilterError } from '../utils/dateFilters';
 /** Todo el dashboard se actualiza automáticamente cada 5 minutos */
 export const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 export const LIVE_REFRESH_INTERVAL_MS = REFRESH_INTERVAL_MS;
-/** La página "Producción en tiempo real" se consulta cada 5 segundos. */
-export const PRODUCTION_LIVE_INTERVAL_MS = 5_000;
+/** La página "Producción en tiempo real" se consulta cada 30 segundos. */
+export const PRODUCTION_LIVE_INTERVAL_MS = 30_000;
 
 interface BrowserCacheEntry<T> {
   updatedAt: number;
@@ -357,7 +357,7 @@ export function useProcesoResumen<T>(endpoint: ProcesoResumenEndpoint, extraPara
 }
 
 /**
- * Contadores de Descabezado, Clasificado, Pelado e IQF de hoy, cada 5 s.
+ * Contadores de Descabezado, Clasificado, Pelado e IQF de hoy, cada 30 s.
  * Sin caché de navegador: con este intervalo solo mostraría datos viejos.
  * Se pausa mientras la pestaña está oculta para no consultar sin que nadie mire.
  */

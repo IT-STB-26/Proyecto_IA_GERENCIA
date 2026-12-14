@@ -1,5 +1,5 @@
-import { getLiveActivities } from '../services/production-live.service';
-import { saveClassifiedActivityMachines, saveIqfActivityAssignments } from '../services/shared-config.service';
+import { getLiveProductionLines } from '../services/production-live.service';
+import { saveClassifiedLineMachines, saveIqfLineAssignments } from '../services/shared-config.service';
 import { compraMpFilters, getCompraMpGerencia, getCompraMpPeriods } from '../services/compra-mp-gerencia.service';
 import { executiveReportDates, getExecutiveReports, executiveDetailScope, getExecutiveDetail } from '../services/executive-reports.service';
 import { env } from '../config/env';
@@ -265,27 +265,27 @@ router.get('/recepcion-resumen', recepcion, asyncHandler(procesos.getRecepcionRe
 router.get('/recepcion-remisiones', recepcion, asyncHandler(procesos.getRecepcionRemisiones));
 
 /* Producción en tiempo real (Descabezado, Clasificado, Pelado e IQF de hoy) */
-router.get('/produccion-tiempo-real/actividades-maquinas', requirePermission('produccion_tiempo_real'), requirePermission('asignar_actividades_maquinas'), asyncHandler(async (_req, res) => {
-  res.json(await getLiveActivities());
+router.get('/produccion-tiempo-real/lineas-clasificado', requirePermission('produccion_tiempo_real'), requirePermission('asignar_lineas_produccion'), asyncHandler(async (_req, res) => {
+  res.json(await getLiveProductionLines());
 }));
-router.put('/produccion-tiempo-real/actividades-maquinas', requirePermission('produccion_tiempo_real'), requirePermission('asignar_actividades_maquinas'), asyncHandler(async (req, res) => {
+router.put('/produccion-tiempo-real/lineas-clasificado', requirePermission('produccion_tiempo_real'), requirePermission('asignar_lineas_produccion'), asyncHandler(async (req, res) => {
   const mapping = req.body.mapping;
   if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping) || Object.entries(mapping).some(([id, machine]) => !/^\d+$/.test(id) || ![1, 2, 3].includes(machine as number))) {
-    res.status(400).json({ error: 'Asigna cada actividad a una máquina del 1 al 3.' }); return;
+    res.status(400).json({ error: 'Asigna cada línea de producción a una máquina del 1 al 3.' }); return;
   }
-  await saveClassifiedActivityMachines(mapping);
+  await saveClassifiedLineMachines(mapping);
   res.json({ mapping });
 }));
 
-router.get('/produccion-tiempo-real/actividades-iqf', requirePermission('produccion_tiempo_real'), requirePermission('asignar_actividades_iqf'), asyncHandler(async (_req, res) => {
-  res.json(await getLiveActivities('iqf'));
+router.get('/produccion-tiempo-real/lineas-iqf', requirePermission('produccion_tiempo_real'), requirePermission('asignar_lineas_produccion'), asyncHandler(async (_req, res) => {
+  res.json(await getLiveProductionLines('iqf'));
 }));
-router.put('/produccion-tiempo-real/actividades-iqf', requirePermission('produccion_tiempo_real'), requirePermission('asignar_actividades_iqf'), asyncHandler(async (req, res) => {
+router.put('/produccion-tiempo-real/lineas-iqf', requirePermission('produccion_tiempo_real'), requirePermission('asignar_lineas_produccion'), asyncHandler(async (req, res) => {
   const mapping = req.body.mapping;
   if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping) || Object.entries(mapping).some(([id, equipment]) => !/^\d+$/.test(id) || ![1, 2, 3].includes(equipment as number))) {
-    res.status(400).json({ error: 'Asigna cada actividad a un IQF del 1 al 3.' }); return;
+    res.status(400).json({ error: 'Asigna cada línea de producción a un IQF del 1 al 3.' }); return;
   }
-  await saveIqfActivityAssignments(mapping);
+  await saveIqfLineAssignments(mapping);
   res.json({ mapping });
 }));
 

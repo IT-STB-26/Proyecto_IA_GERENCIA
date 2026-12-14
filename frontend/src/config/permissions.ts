@@ -9,8 +9,7 @@ export const PERMISOS = [
   'compra_mp_gerencia',
   'recepcion',
   'produccion_tiempo_real',
-  'asignar_actividades_maquinas',
-  'asignar_actividades_iqf',
+  'asignar_lineas_produccion',
   'descabezado',
   'clasificado',
   'ordenar_tallas_clasificado',
@@ -45,8 +44,7 @@ export const PERMISO_LABELS: Record<Permiso, string> = {
   compra_mp_gerencia: 'Compra MP Gerencial',
   recepcion: 'Recepción',
   produccion_tiempo_real: 'Producción en tiempo real',
-  asignar_actividades_iqf: 'Asignar actividades a IQF 1, 2 y 3',
-  asignar_actividades_maquinas: 'Asignar actividades a máquinas de Clasificado',
+  asignar_lineas_produccion: 'Asignar líneas a Clasificado e IQF',
   descabezado: 'Descabezado',
   clasificado: 'Clasificado',
   ordenar_tallas_clasificado: 'Ordenar tallas de clasificado',
@@ -92,7 +90,7 @@ export interface PermisoArea { id: string; label: string; paginas: PermisoPagina
  */
 export const PERMISO_AREAS: PermisoArea[] = [
   { id: 'resumen', label: 'Resumen gerencial', paginas: [
-    { permiso: 'produccion_tiempo_real', internos: [{ permiso: 'asignar_actividades_maquinas', label: 'Asignar actividades a máquinas de Clasificado' }, { permiso: 'asignar_actividades_iqf', label: 'Asignar actividades a IQF 1, 2 y 3' }] }, { permiso: 'reportes_ejecutivos' }, { permiso: 'resumen_procesos' }, { permiso: 'personal' },
+    { permiso: 'produccion_tiempo_real', internos: [{ permiso: 'asignar_lineas_produccion', label: 'Asignar líneas a Clasificado e IQF' }] }, { permiso: 'reportes_ejecutivos' }, { permiso: 'resumen_procesos' }, { permiso: 'personal' },
     { permiso: 'rankings' }, { permiso: 'rendimientos' }, { permiso: 'power_bi' },
   ] },
   { id: 'produccion', label: 'Producción', paginas: [

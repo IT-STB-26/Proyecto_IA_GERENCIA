@@ -150,19 +150,19 @@ async function getPeelingHoursGoal(key: string, defaultGoal: number): Promise<nu
   return typeof value?.hoursGoal === 'number' && Number.isFinite(value.hoursGoal) && value.hoursGoal > 0 ? value.hoursGoal : defaultGoal;
 }
 
-/** Actividades asignadas a las tres máquinas de Clasificado. */
-export async function getClassifiedActivityMachines(): Promise<Record<string, number>> {
-  const entries = await getSharedOrder('clasificado.actividades-maquinas');
+/** Líneas de producción asignadas a las tres máquinas de Clasificado. */
+export async function getClassifiedLineMachines(): Promise<Record<string, number>> {
+  const entries = await getSharedOrder('clasificado.lineas-maquinas');
   return Object.fromEntries(entries.map(entry => entry.split(':')).filter(([id, machine]) => /^\d+$/.test(id) && ['1', '2', '3'].includes(machine)).map(([id, machine]) => [id, Number(machine)]));
 }
-export async function saveClassifiedActivityMachines(mapping: Record<string, number>): Promise<void> {
-  await saveSharedOrder('clasificado.actividades-maquinas', Object.entries(mapping).map(([id, machine]) => `${id}:${machine}`));
+export async function saveClassifiedLineMachines(mapping: Record<string, number>): Promise<void> {
+  await saveSharedOrder('clasificado.lineas-maquinas', Object.entries(mapping).map(([id, machine]) => `${id}:${machine}`));
 }
 
-export async function getIqfActivityAssignments(): Promise<Record<string, number>> {
-  const entries = await getSharedOrder('iqf.actividades-equipos');
+export async function getIqfLineAssignments(): Promise<Record<string, number>> {
+  const entries = await getSharedOrder('iqf.lineas-equipos');
   return Object.fromEntries(entries.map(entry => entry.split(':')).filter(([id, equipment]) => /^\d+$/.test(id) && ['1', '2', '3'].includes(equipment)).map(([id, equipment]) => [id, Number(equipment)]));
 }
-export async function saveIqfActivityAssignments(mapping: Record<string, number>): Promise<void> {
-  await saveSharedOrder('iqf.actividades-equipos', Object.entries(mapping).map(([id, equipment]) => `${id}:${equipment}`));
+export async function saveIqfLineAssignments(mapping: Record<string, number>): Promise<void> {
+  await saveSharedOrder('iqf.lineas-equipos', Object.entries(mapping).map(([id, equipment]) => `${id}:${equipment}`));
 }

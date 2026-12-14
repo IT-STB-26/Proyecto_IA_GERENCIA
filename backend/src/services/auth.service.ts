@@ -142,13 +142,19 @@ export async function resetPasswordWithCode(
   }
 }
 
+// Conserva el acceso al unificar los permisos anteriores en uno solo.
+function normalizeLinePermission(permission: string): string {
+  return ['asignar_actividades_maquinas', 'asignar_actividades_iqf'].includes(permission)
+    ? 'asignar_lineas_produccion' : permission;
+}
+
 async function fetchPermisos(userId: string): Promise<Permiso[]> {
   const result = await (await getAuthPool()).request()
     .input('userId', sql.UniqueIdentifier, userId)
     .query<{ permiso: string }>(`
       SELECT permiso FROM dbo.dashboard_usuarios_permisos WHERE usuario_id = @userId
     `);
-  return result.recordset.map((r) => r.permiso).filter(esPermisoValido);
+  return [...new Set(result.recordset.map((r) => normalizeLinePermission(r.permiso)).filter(esPermisoValido))];
 }
 
 /** Permisos de varios usuarios en una sola consulta, agrupados por id. */
@@ -160,9 +166,10 @@ async function fetchPermisosMap(userIds: string[]): Promise<Map<string, Permiso[
     SELECT usuario_id, permiso FROM dbo.dashboard_usuarios_permisos
   `);
   for (const row of result.recordset) {
-    if (!esPermisoValido(row.permiso)) continue;
+    const permission = normalizeLinePermission(row.permiso);
+    if (!esPermisoValido(permission)) continue;
     const lista = map.get(row.usuario_id);
-    if (lista) lista.push(row.permiso);
+    if (lista && !lista.includes(permission)) lista.push(permission);
   }
   return map;
 }

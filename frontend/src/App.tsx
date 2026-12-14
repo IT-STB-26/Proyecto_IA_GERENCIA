@@ -187,7 +187,7 @@ export default function App() {
         ) : view === 'recepcion' ? (
           <RecepcionPage />
         ) : view === 'produccion-tiempo-real' ? (
-          <ProduccionTiempoRealPage canAssignActivities={tienePermiso(user, 'asignar_actividades_maquinas')} canAssignIqfActivities={tienePermiso(user, 'asignar_actividades_iqf')} />
+          <ProduccionTiempoRealPage canAssignLines={tienePermiso(user, 'asignar_lineas_produccion')} />
         ) : view === 'descabezado' ? (
           <DescabezadoPage />
         ) : view === 'clasificado' ? (

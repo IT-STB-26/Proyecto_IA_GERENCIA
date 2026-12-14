@@ -1,9 +1,10 @@
+import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import { fetchProduccionTiempoReal } from '../api/dashboard.api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../api/client';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { keyframes } from '@emotion/react';
-import { Alert, Autocomplete, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Box, Chip, LinearProgress, Paper, Skeleton, Stack, Typography } from '@mui/material';
+import { Alert, Autocomplete, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Box, Chip, LinearProgress, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import SetMealOutlinedIcon from '@mui/icons-material/SetMealOutlined';
 import SortOutlinedIcon from '@mui/icons-material/SortOutlined';
 import ContentCutOutlinedIcon from '@mui/icons-material/ContentCutOutlined';
@@ -14,8 +15,8 @@ import { LiveSection, ValueFormat } from '../types';
 import { formatPeriodo, formatValue } from '../utils/format';
 import { selectIqfLines } from '../utils/iqfLiveLines';
 
-/** Si la última lectura correcta tiene más de 30 s, se avisa que los datos pueden estar detenidos. */
-const STALE_AFTER_MS = 30_000;
+/** Si la última lectura correcta tiene más de 60 s, se avisa que los datos pueden estar detenidos. */
+const STALE_AFTER_MS = 60_000;
 const SIN_MAQUINA = 'Sin máquina asignada';
 
 const flash = keyframes`
@@ -44,7 +45,7 @@ function LiveNumber({ value, format = 'number', size = 'md' }: { value: number; 
         mx: -0.25,
         fontWeight: 800,
         fontVariantNumeric: 'tabular-nums',
-        fontSize: size === 'lg' ? { xs: 30, md: 36 } : 18,
+        fontSize: size === 'lg' ? { xs: 28, md: 32 } : 18,
         lineHeight: 1.1,
       }}
     >
@@ -55,8 +56,8 @@ function LiveNumber({ value, format = 'number', size = 'md' }: { value: number; 
 
 function Stat({ label, value, unit, format, hint }: { label: string; value: number; unit?: string; format?: ValueFormat; hint?: string }) {
   return (
-    <Box title={hint} sx={{ minWidth: 0, p: 1, borderRadius: 1, bgcolor: 'rgba(22, 74, 139, 0.04)' }}>
-      <Typography noWrap sx={{ fontSize: 10.5, fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.35 }}>
+    <Box title={hint} sx={{ minWidth: 0, p: 1, borderRadius: 2, bgcolor: '#f8fafc', border: '1px solid #edf1f5' }}>
+      <Typography sx={{ fontSize: 10.5, fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.35 }}>
         {label}
       </Typography>
       <Typography component="div" sx={{ color: '#164a8b', whiteSpace: 'nowrap' }}>
@@ -67,30 +68,34 @@ function Stat({ label, value, unit, format, hint }: { label: string; value: numb
   );
 }
 
+function StaffStat({ label, value }: { label: string; value: number }) {
+  return <Box sx={{ p: 1, borderRadius: 2, border: '1px solid #e2e8f0', minWidth: 0 }}>
+    <Stack direction="row" spacing={0.75} alignItems="center" mb={0.75}>
+      <GroupsOutlinedIcon sx={{ fontSize: 17, color: 'var(--process-color)' }} />
+      <Typography sx={{ fontSize: 11, fontWeight: 700, color: 'text.secondary' }}>{label}</Typography>
+    </Stack>
+    <LiveNumber value={value} /><Typography component="span" variant="caption" color="text.secondary" ml={0.5}>personas</Typography>
+  </Box>;
+}
+
 interface ProcessPanelProps<T> {
   title: string;
   icon: ReactNode;
   color: string;
   section: LiveSection<T> | undefined;
   loading: boolean;
-  updatedAt: string | undefined;
   hero: (data: T) => { label: string; value: number; unit: string; format?: ValueFormat };
   children: (data: T) => ReactNode;
 }
 
-function ProcessPanel<T>({ title, icon, color, section, loading, updatedAt, hero, children }: ProcessPanelProps<T>) {
+function ProcessPanel<T>({ title, icon, color, section, loading, hero, children }: ProcessPanelProps<T>) {
   const data = section?.ok ? section.data : undefined;
   const main = data ? hero(data) : undefined;
   return (
-    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', borderTop: `4px solid ${color}`, p: { xs: 1.5, md: 2 }, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+    <Paper elevation={0} sx={{ border: '1px solid #e5eaf1', borderRadius: 3, boxShadow: '0 4px 20px rgba(15, 23, 42, 0.035)', p: 1.5, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1, '--process-color': color }}>
       <Stack direction="row" alignItems="center" spacing={1}>
-        <Box sx={{ width: 30, height: 30, display: 'grid', placeItems: 'center', borderRadius: 1, bgcolor: `${color}14`, color }}>{icon}</Box>
+        <Box sx={{ width: 38, height: 38, display: 'grid', placeItems: 'center', borderRadius: 2, bgcolor: `${color}14`, color }}>{icon}</Box>
         <Typography variant="subtitle1" fontWeight={800} sx={{ flex: 1, minWidth: 0 }} noWrap>{title}</Typography>
-        {data && (
-          <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
-            actualizado {hora(updatedAt)}
-          </Typography>
-        )}
       </Stack>
 
       {loading && !section && (
@@ -106,7 +111,7 @@ function ProcessPanel<T>({ title, icon, color, section, loading, updatedAt, hero
 
       {data && main && (
         <>
-          <Box>
+          <Box sx={{ px: 1.5, py: 1, borderRadius: 2, background: `linear-gradient(110deg, ${color}0d, ${color}03)`, borderLeft: `3px solid ${color}` }}>
             <Typography sx={{ fontSize: 11, fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.35 }}>
               {main.label}
             </Typography>
@@ -122,30 +127,32 @@ function ProcessPanel<T>({ title, icon, color, section, loading, updatedAt, hero
   );
 }
 
-const statsGrid = { display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))' }, gap: 1 } as const;
+const statsGrid = { display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(auto-fit, minmax(110px, 1fr))' }, gap: 1 } as const;
 
 function DetailRow({ label, children, muted }: { label: string; children: ReactNode; muted?: boolean }) {
   return (
-    <Stack direction="row" alignItems="center" spacing={1} sx={{ py: 0.5, borderTop: 1, borderColor: 'divider', opacity: muted ? 0.6 : 1 }}>
+    <Stack direction="row" alignItems="center" spacing={1} sx={{ py: 0.5, px: 0.5, borderTop: 1, borderColor: '#edf1f5', opacity: muted ? 0.6 : 1 }}>
       <Typography variant="body2" fontWeight={700} noWrap sx={{ flex: 1, minWidth: 0 }} title={label}>{label}</Typography>
       {children}
     </Stack>
   );
 }
 
-function MachineActivitiesSettings({ area = 'clasificado' }: { area?: 'clasificado' | 'iqf' }) {
+function ProductionLineSettings({ area = 'clasificado' }: { area?: 'clasificado' | 'iqf' }) {
   const isIqf = area === 'iqf';
-  const endpoint = `/dashboard/produccion-tiempo-real/actividades-${isIqf ? 'iqf' : 'maquinas'}`;
+  const [selectedArea, setSelectedArea] = useState(area.toUpperCase());
+  const endpoint = `/dashboard/produccion-tiempo-real/${isIqf ? 'lineas-iqf' : 'lineas-clasificado'}`;
   const [open, setOpen] = useState(false);
   const [mapping, setMapping] = useState<Record<string, number>>({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const client = useQueryClient();
-  const query = useQuery({ queryKey: ['live-machine-activities', area], enabled: open, queryFn: async () => {
-    const { data } = await apiClient.get<{ activities: { id: number; nombre: string }[]; mapping: Record<string, number> }>(endpoint);
+  const query = useQuery({ queryKey: ['live-line-assignments-v4-area', area], enabled: open, refetchOnWindowFocus: false, refetchOnReconnect: false, queryFn: async () => {
+    const { data } = await apiClient.get<{ activities: { id: number; nombre: string; area: string }[]; mapping: Record<string, number> }>(endpoint);
     setMapping(data.mapping);
     return data;
   } });
+  const availableAreas = [...new Set((query.data?.activities ?? []).map(line => line.area))].sort();
   const save = async () => {
     setSaving(true); setError('');
     try {
@@ -156,19 +163,38 @@ function MachineActivitiesSettings({ area = 'clasificado' }: { area?: 'clasifica
     finally { setSaving(false); }
   };
   return <>
-    <Button size="small" onClick={() => setOpen(true)}>{isIqf ? 'Asignar actividades a IQF' : 'Asignar actividades a máquinas'}</Button>
-    <Dialog open={open} onClose={() => !saving && setOpen(false)} fullWidth maxWidth="sm">
-      <DialogTitle>{isIqf ? 'Actividades por IQF' : 'Actividades por máquina · Clasificado'}</DialogTitle>
+    <Button size="small" variant="text" sx={{ alignSelf: 'flex-start', textTransform: 'none', fontWeight: 700 }} onClick={() => setOpen(true)}>{isIqf ? 'Asignar líneas a IQF' : 'Asignar líneas a Clasificado'}</Button>
+    <Dialog open={open} onClose={() => !saving && setOpen(false)} fullWidth maxWidth="md">
+      <DialogTitle>{isIqf ? 'Líneas de producción por IQF' : 'Líneas de producción por máquina · Clasificado'}</DialogTitle>
       <DialogContent>
-        <Typography variant="body2" mb={2}>Selecciona las actividades de cada {isIqf ? 'IQF' : 'máquina'}. La asignación se comparte con todos los usuarios. Las personas se cuentan por su último chequeo vigente.</Typography>
-        {query.isError && <Alert severity="error">No se pudieron cargar las actividades.</Alert>}
-        {[1, 2, 3].map(numero => <Autocomplete key={numero} multiple sx={{ mt: 2 }}
+        <Typography variant="body2" mb={2}>Selecciona {isIqf ? 'las líneas de producción de cada IQF' : 'las líneas de producción de cada máquina'}. Al asignar una opción, desaparece de las listas de los otros dos equipos. Si la quitas, vuelve a estar disponible. La asignación se comparte con todos los usuarios. Las personas se cuentan por su último chequeo vigente.</Typography>
+        {query.isError && <Alert severity="error">No se pudieron cargar las líneas de producción.</Alert>}
+        <TextField select fullWidth size="small" label="Área / proceso" value={selectedArea}
+          disabled={!query.data || saving} onChange={event => setSelectedArea(event.target.value)}>
+          <MenuItem value="">Todas las áreas</MenuItem>
+          {[...new Set([selectedArea, ...availableAreas])].filter(Boolean).map(name => <MenuItem key={name} value={name}>{name}</MenuItem>)}
+        </TextField>
+        <Typography variant="caption" color="text.secondary">El filtro cambia las líneas disponibles; conserva las asignaciones de todas las áreas.</Typography>
+        {[1, 2, 3].map(numero => <Box key={numero} sx={{ mt: 2, p: 1.5, border: '1px solid #e2e8f0', borderRadius: 2 }}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1}>
+            <Typography fontWeight={700}>{isIqf ? 'IQF' : 'Máquina'} {numero}</Typography>
+            <Button size="small" disabled={!query.data || saving} onClick={() => setMapping(current => ({ ...current,
+              ...Object.fromEntries((query.data?.activities ?? []).filter(line => (!selectedArea || line.area === selectedArea) && !current[line.id]).map(line => [line.id, numero]))
+            }))}>Marcar todas del área</Button>
+          </Stack>
+          <Autocomplete multiple disableCloseOnSelect limitTags={2} size="small"
           loading={query.isFetching} disabled={!query.data || saving}
-          options={(query.data?.activities ?? []).filter(a => !mapping[a.id] || mapping[a.id] === numero)}
+          options={(query.data?.activities ?? []).filter(a => mapping[a.id] === numero || (!mapping[a.id] && (!selectedArea || a.area === selectedArea)))}
           value={(query.data?.activities ?? []).filter(a => mapping[a.id] === numero)}
+          renderOption={(props, option, { selected }) => <li {...props} key={option.id}>
+            <Checkbox checked={selected} size="small" sx={{ mr: 1 }} />
+            <Box><Typography variant="body2">{option.nombre}</Typography><Typography variant="caption" color="text.secondary">{option.area}</Typography></Box>
+          </li>}
+          noOptionsText="No hay líneas disponibles en esta área"
           getOptionLabel={a => a.nombre} isOptionEqualToValue={(a, b) => a.id === b.id}
           onChange={(_, activities) => setMapping(current => ({ ...Object.fromEntries(Object.entries(current).filter(([, machine]) => machine !== numero)), ...Object.fromEntries(activities.map(a => [a.id, numero])) }))}
-          renderInput={params => <TextField {...params} label={`${isIqf ? 'IQF' : 'Máquina'} ${numero}`} />} />)}
+          renderInput={params => <TextField {...params} label="Seleccionar líneas" />} />
+        </Box>)}
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
       </DialogContent>
       <DialogActions><Button disabled={saving} onClick={() => setOpen(false)}>Cancelar</Button><Button disabled={!query.data || saving} onClick={save}>Guardar</Button></DialogActions>
@@ -176,13 +202,42 @@ function MachineActivitiesSettings({ area = 'clasificado' }: { area?: 'clasifica
   </>;
 }
 
-export default function ProduccionTiempoRealPage({ canAssignActivities = false, canAssignIqfActivities = false }: { canAssignActivities?: boolean; canAssignIqfActivities?: boolean }) {
+/** Ajusta el tablero completo al espacio disponible sin recortar indicadores. */
+function FitProductionViewport({ children }: { children: ReactNode }) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState({ width: 1000, scale: 1 });
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    const content = contentRef.current;
+    if (!viewport || !content) return;
+    const fit = () => {
+      const width = Math.max(800, viewport.clientWidth);
+      const scale = Math.min(1, viewport.clientWidth / width, viewport.clientHeight / Math.max(1, content.offsetHeight));
+      setLayout(previous => previous.width === width && Math.abs(previous.scale - scale) < 0.001 ? previous : { width, scale });
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(viewport);
+    observer.observe(content);
+    fit();
+    return () => observer.disconnect();
+  }, []);
+  return <Box ref={viewportRef} sx={{ height: '100%', width: '100%', position: 'relative', overflow: 'hidden' }}>
+    <Box ref={contentRef} sx={{ position: 'absolute', top: 0, left: '50%', width: layout.width,
+      transform: `translateX(-50%) scale(${layout.scale})`, transformOrigin: 'top center' }}>
+      {children}
+    </Box>
+  </Box>;
+}
+
+export default function ProduccionTiempoRealPage({ canAssignLines = false }: { canAssignLines?: boolean }) {
   const { data, isLoading, isError, error, dataUpdatedAt, isFetching } = useProduccionTiempoReal();
   const stale = Boolean(dataUpdatedAt) && Date.now() - dataUpdatedAt > STALE_AFTER_MS && isError;
   const dia = data?.descabezado.ok ? data.descabezado.data.dia : undefined;
 
   return (
-    <Stack spacing={1.5} sx={{ height: '100%', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', pb: 1.5 }}>
+    <FitProductionViewport>
+    <Stack spacing={1} sx={{ pb: 0.5 }}>
       <Paper elevation={0} sx={{ px: { xs: 1.5, sm: 2 }, py: 1.25, border: 1, borderColor: 'divider', flexShrink: 0 }}>
         <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
           <MonitorHeartOutlinedIcon color="primary" />
@@ -204,20 +259,18 @@ export default function ProduccionTiempoRealPage({ canAssignActivities = false, 
         <Alert severity="warning">Sin conexión con el servidor. Se muestran los datos de las {hora(dataUpdatedAt)}; se reintentará automáticamente.</Alert>
       )}
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.25 }}>
         <ProcessPanel
           title="Descabezado"
           icon={<SetMealOutlinedIcon fontSize="small" />}
           color="#164a8b"
           section={data?.descabezado}
           loading={isLoading}
-          updatedAt={data?.actualizado}
           hero={(d) => ({ label: 'Libras de cola hoy', value: d.librasColaDia, unit: 'lbs WSO' })}
         >
           {(d) => (
             <Box sx={statsGrid}>
-              {d.salas.map(sala => <Stat key={sala.sala} label={sala.sala} value={sala.personasActivas} unit="pers." />)}
-              <Stat label="Personas hoy" value={d.personasDia} unit="pers." />
+              {d.salas.map(sala => <StaffStat key={sala.sala} label={sala.sala} value={sala.personasActivas} />)}
               <Stat label="Lbs por hora" value={d.librasPromedioPorHora} unit="lbs/h" format="decimal" hint="Total entero procesado hoy / horas desde el primer al último registro" />
               <Stat label="Semana" value={d.librasEnterasSemana} unit="lbs HOSO" />
               <Stat label="Mes" value={d.librasEnterasMes} unit="lbs HOSO" />
@@ -231,7 +284,6 @@ export default function ProduccionTiempoRealPage({ canAssignActivities = false, 
           color="#6d28d9"
           section={data?.clasificado}
           loading={isLoading}
-          updatedAt={data?.actualizado}
           hero={(d) => ({ label: 'Libras clasificadas hoy', value: d.resumen.librasClasificadasHoy, unit: 'lbs' })}
         >
           {(d) => {
@@ -244,9 +296,9 @@ export default function ProduccionTiempoRealPage({ canAssignActivities = false, 
                   <Stat label="Mes" value={d.resumen.librasClasificadasMes} unit="lbs" />
                 </Box>
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1 }}>
-                  {d.personasPorMaquina.map(m => <Stat key={m.numero} label={`Máquina ${m.numero}`} value={m.personas} unit="pers." />)}
+                  {d.personasPorMaquina.map(m => <StaffStat key={m.numero} label={`Máquina ${m.numero}`} value={m.personas} />)}
                 </Box>
-                {canAssignActivities && <MachineActivitiesSettings />}
+                {canAssignLines && <ProductionLineSettings />}
                 {maquinas.length > 0 && (
                   <Box>
                     {maquinas.slice(0, 4).map((m) => (
@@ -268,7 +320,6 @@ export default function ProduccionTiempoRealPage({ canAssignActivities = false, 
           color="#2e7d32"
           section={data?.pelado}
           loading={isLoading}
-          updatedAt={data?.actualizado}
           hero={(d) => ({ label: 'Libras peladas hoy', value: d.hoy.total, unit: 'lbs' })}
         >
           {(d) => {
@@ -284,7 +335,7 @@ export default function ProduccionTiempoRealPage({ canAssignActivities = false, 
                   <Stat label="Meta diaria" value={avance} format="percent" hint={meta ? `Meta: ${formatValue(meta)} lbs` : 'Meta pendiente de definir'} />
                 </Box>
                 <Box sx={statsGrid}>
-                  {d.salas.map(sala => <Stat key={sala.sala} label={sala.sala} value={sala.personasActivas} unit="pers." />)}
+                  {d.salas.map(sala => <StaffStat key={sala.sala} label={sala.sala} value={sala.personasActivas} />)}
                 </Box>
                 {meta ? (
                   <Box>
@@ -320,7 +371,6 @@ export default function ProduccionTiempoRealPage({ canAssignActivities = false, 
           color="#0284c7"
           section={data?.iqf}
           loading={isLoading}
-          updatedAt={data?.actualizado}
           hero={(d) => ({ label: 'Libras IQF hoy', value: selectIqfLines(d.lineas).reduce((t, l) => t + l.libras, 0), unit: 'lbs' })}
         >
           {(d) => {
@@ -334,9 +384,9 @@ export default function ProduccionTiempoRealPage({ canAssignActivities = false, 
                   <Stat label="Promedio por IQF" value={conProduccion.length ? conProduccion.reduce((t, l) => t + l.librasPorHora, 0) / conProduccion.length : 0} unit="lbs/h" hint="Promedio de libras por hora de las líneas con producción" />
                 </Box>
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1 }}>
-                  {d.personasPorIqf.map(iqf => <Stat key={iqf.numero} label={`IQF ${iqf.numero}`} value={iqf.personas} unit="pers." />)}
+                  {d.personasPorIqf.map(iqf => <StaffStat key={iqf.numero} label={`IQF ${iqf.numero}`} value={iqf.personas} />)}
                 </Box>
-                {canAssignIqfActivities && <MachineActivitiesSettings area="iqf" />}
+                {canAssignLines && <ProductionLineSettings area="iqf" />}
                 <Box>
                   {lineas.map((l) => (
                     <DetailRow key={l.linea} label={l.linea} muted={l.libras === 0}>
@@ -351,5 +401,6 @@ export default function ProduccionTiempoRealPage({ canAssignActivities = false, 
         </ProcessPanel>
       </Box>
     </Stack>
+    </FitProductionViewport>
   );
 }
