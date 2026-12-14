@@ -1,3 +1,4 @@
+import { getPeladoPorSala } from './dashboard.service';
 /**
  * Servicio de los módulos de proceso (Recepción, Descabezado, Clasificado,
  * Exportaciones y Compra de Materia Prima). Misma arquitectura que
@@ -190,11 +191,15 @@ export async function getRecepcionRemisiones(f: DashboardFilters): Promise<DataR
 /* ================================================================== */
 
 export async function getDescabezadoResumen(): Promise<DescabezadoResumen> {
-  const rows = await runStbQuery(DESCABEZADO_RESUMEN_QUERY, []);
+  const [rows, actividadSala] = await Promise.all([
+    runStbQuery(DESCABEZADO_RESUMEN_QUERY, []),
+    getPeladoPorSala(null, undefined, 'descabezado'),
+  ]);
   const r = rows[0] ?? {};
   return {
     dia: formatDate(new Date()),
     actualizado: new Date().toISOString(),
+    salas: actividadSala.salas,
     librasColaDia: round2(pickNumber(r, 'LibrasColaDia')),
     librasEnterasSemana: round2(pickNumber(r, 'LibrasEnterasSemana')),
     librasEnterasMes: round2(pickNumber(r, 'LibrasEnterasMes')),

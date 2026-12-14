@@ -265,6 +265,7 @@ export interface RecepcionResumen {
 }
 
 export interface DescabezadoResumen {
+  salas: PeladoPorSalaResponse['salas'];
   dia: string;
   actualizado: string;
   librasColaDia: number;
@@ -327,9 +328,9 @@ export type LiveSection<T> = { ok: true; data: T } | { ok: false; error: string 
 export interface ProduccionTiempoRealResponse {
   actualizado: string;
   descabezado: LiveSection<DescabezadoResumen>;
-  clasificado: LiveSection<{ resumen: ClasificadoResumen; maquinas: ClasificadoPorMaquinaHoyItem[] }>;
-  pelado: LiveSection<{ hoy: PeladoLibrasHoyResponse; metaDiaria: number | null }>;
-  iqf: LiveSection<IqfLiveResponse>;
+  clasificado: LiveSection<{ resumen: ClasificadoResumen; maquinas: ClasificadoPorMaquinaHoyItem[]; personasPorMaquina: { numero: number; personas: number }[] }>;
+  pelado: LiveSection<{ hoy: PeladoLibrasHoyResponse; metaDiaria: number | null; salas: PeladoPorSalaResponse['salas'] }>;
+  iqf: LiveSection<IqfLiveResponse & { personasPorIqf: { numero: number; personas: number }[] }>;
 }
 
 export type ProcesoResumen =

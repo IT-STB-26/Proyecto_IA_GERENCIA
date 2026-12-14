@@ -174,8 +174,8 @@ export function useIqfLive() {
 
 export function usePeladoLibrasHoy() {
   const queryClient = useQueryClient();
-  const queryKey = ['dashboard', 'pelado-libras-hoy'] as const;
-  const cacheKey = browserCacheKey(['pelado-libras-hoy', 'current']);
+  const queryKey = ['dashboard', 'pelado-libras-hoy:sin-descabezado'] as const;
+  const cacheKey = browserCacheKey(['pelado-libras-hoy:sin-descabezado', 'current']);
   const cached = readBrowserCache<PeladoLibrasHoyResponse>(cacheKey, LIVE_REFRESH_INTERVAL_MS);
   const currentCache = cached?.data.estilos.every((estilo) => typeof estilo.librasPorHora === 'number')
     && typeof cached.data.ritmoUltimaHora?.libras === 'number' ? cached : null;
@@ -211,8 +211,8 @@ export function usePeladoLibrasHoy() {
  */
 export function usePeladoLibrasHoyTalla(enabled: boolean) {
   const queryClient = useQueryClient();
-  const queryKey = ['dashboard', 'pelado-libras-hoy-talla'] as const;
-  const cacheKey = browserCacheKey(['pelado-libras-hoy-talla', 'current']);
+  const queryKey = ['dashboard', 'pelado-libras-hoy-talla:sin-descabezado'] as const;
+  const cacheKey = browserCacheKey(['pelado-libras-hoy-talla:sin-descabezado', 'current']);
   const cached = readBrowserCache<PeladoLibrasHoyTallaResponse>(cacheKey, LIVE_REFRESH_INTERVAL_MS);
 
   const query = useQuery<PeladoLibrasHoyTallaResponse>({
@@ -243,8 +243,8 @@ export function usePeladoLibrasHoyTalla(enabled: boolean) {
 
 export function usePeladoPorSala(minHours: number | null = null, turno = '', enabled = true) {
   const queryClient = useQueryClient();
-  const queryKey = ['dashboard', 'pelado-por-sala:snapshot-v3', minHours, turno] as const;
-  const cacheKey = browserCacheKey(['pelado-por-sala:snapshot-v3', minHours, turno]);
+  const queryKey = ['dashboard', 'pelado-por-sala:snapshot-v4-sin-descabezado', minHours, turno] as const;
+  const cacheKey = browserCacheKey(['pelado-por-sala:snapshot-v4-sin-descabezado', minHours, turno]);
   const cached = readBrowserCache<PeladoPorSalaResponse>(cacheKey, LIVE_REFRESH_INTERVAL_MS);
   const currentCache = Array.isArray(cached?.data.detalleTallas) && cached?.data.salas.every((sala) => typeof sala.horasTrabajadas === 'number' && Array.isArray(sala.tallasHoy)) ? cached : null;
 

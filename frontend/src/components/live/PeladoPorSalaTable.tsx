@@ -181,7 +181,8 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange }: { userI
     }, 300);
     return () => window.clearTimeout(timeout);
   }, [minHours, preferencesUserId, userId, validHours]);
-  const salas = [...(data?.salas ?? [])]
+  const salasPelado = (data?.salas ?? []).filter(sala => !/descabezado/i.test(sala.sala));
+  const salas = [...salasPelado]
     .filter((sala) => hoursThreshold === null || sala.horasTrabajadas > hoursThreshold)
     .sort((a, b) => rendimiento(b) - rendimiento(a) || salaNum(a.sala) - salaNum(b.sala) || a.sala.localeCompare(b.sala));
   const rankingKey = JSON.stringify(salas.map((sala) => sala.sala));
@@ -316,7 +317,7 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange }: { userI
           <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>{vista === 'salas' ? 'trabajadas hoy' : 'trabajadas por día'}</Typography>
           {minHours !== '' && <Button size="small" sx={{ flexShrink: 0 }} onClick={() => setMinHours('')}>Quitar filtro</Button>}
           <Typography variant="caption" color="text.secondary" sx={{ ml: 1, flexShrink: 0 }}>
-            {vista === 'salas' ? `${salas.length} de ${data?.salas.length ?? 0} salas visibles` : 'Personas únicas por período'}
+            {vista === 'salas' ? `${salas.length} de ${salasPelado.length} salas visibles` : 'Personas únicas por período'}
           </Typography>
           <ToggleButtonGroup
             size="small"

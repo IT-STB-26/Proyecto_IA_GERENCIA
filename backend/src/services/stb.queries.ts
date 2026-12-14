@@ -1,6 +1,6 @@
-/** Alcance común de pelado: libras de todas las salas y personal identificado.
+/** Alcance común de pelado: excluye la sala de Descabezado.
  * Incluye detalles marcados ANULADO para conciliar con el reporte operativo de total pelado. */
-export const PELADO_INCLUDED_RECORDS = `d.LIBRAS>0 AND k.ID_EMPLEADO>0`;
+export const PELADO_INCLUDED_RECORDS = `d.LIBRAS>0 AND k.ID_EMPLEADO>0 AND UPPER(LTRIM(RTRIM(COALESCE(s.NOMBRE_SALA, '')))) NOT LIKE '%DESCABEZADO%'`;
 
 /** Uniones que necesita PELADO_INCLUDED_RECORDS (alias d = detalle). */
 export const PELADO_SCOPE_JOINS = `

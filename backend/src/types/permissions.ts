@@ -9,6 +9,8 @@ export const PERMISOS = [
   'compra_mp_gerencia',
   'recepcion',
   'produccion_tiempo_real',
+  'asignar_actividades_maquinas',
+  'asignar_actividades_iqf',
   'descabezado',
   'clasificado',
   'ordenar_tallas_clasificado',

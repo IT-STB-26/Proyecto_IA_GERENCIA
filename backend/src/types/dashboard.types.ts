@@ -263,6 +263,7 @@ export interface RecepcionResumen {
 
 /** Descabezado — contadores del día en curso. */
 export interface DescabezadoResumen {
+  salas: PeladoPorSalaResponse['salas'];
   dia: string;
   actualizado: string;
   librasColaDia: number;

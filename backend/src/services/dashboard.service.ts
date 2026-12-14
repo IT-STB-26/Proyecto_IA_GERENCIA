@@ -753,10 +753,13 @@ export async function getPeladoLibrasHoyTalla(): Promise<PeladoLibrasHoyTallaRes
 /* usando la ventana de 30 min (solo pelado individual).               */
 /* ------------------------------------------------------------------ */
 
-export async function getPeladoPorSala(minHours: number | null = null, turno?: string): Promise<PeladoPorSalaResponse> {
+export async function getPeladoPorSala(minHours: number | null = null, turno?: string, area: 'pelado' | 'descabezado' = 'pelado'): Promise<PeladoPorSalaResponse> {
   const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   // Libras por sala y por talla salen del mismo #PeladoDetalleIncluido congelado en SQL.
-  const rows = await runStbQuery(PELADO_TALLA_PERSONAL_RENDIMIENTO_QUERY, [
+  const query = area === 'descabezado'
+    ? PELADO_TALLA_PERSONAL_RENDIMIENTO_QUERY.replace("NOT LIKE '%DESCABEZADO%'", "LIKE '%DESCABEZADO%'")
+    : PELADO_TALLA_PERSONAL_RENDIMIENTO_QUERY;
+  const rows = await runStbQuery(query, [
     ...dateParams(dia, dia),
     { name: 'MinHours', type: sql.Decimal(5, 2), value: minHours },
     { name: 'Turno', type: sql.VarChar(20), value: turno ? `TURNO ${turno.toUpperCase().replace('TURNO ', '')}` : null },
