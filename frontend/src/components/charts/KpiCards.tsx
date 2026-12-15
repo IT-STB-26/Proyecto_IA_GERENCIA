@@ -255,6 +255,7 @@ export default function KpiCards({ config, data, comparison, compact = false, hi
             {isCurrentTotal && changeLabel && (
               <Typography variant="caption" color={changeColor} fontWeight={800} sx={{ mt: 0.5, fontSize: 11, lineHeight: 1.25 }}>
                 {changeLabel}
+                {difference !== undefined && ` (${formatValue(Math.abs(difference), format)} ${config.unitLabel ?? 'lbs netas'} de diferencia)`}
               </Typography>
             )}
           </Box>
