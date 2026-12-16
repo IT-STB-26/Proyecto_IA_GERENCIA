@@ -67,18 +67,18 @@ export default function PurchaseOrdersPage({ userId }: { userId: string }) {
     </Box>}
     <Paper variant="outlined" sx={{ borderRadius: 3, overflow: 'hidden', borderColor: '#e2e8f0' }}>
       {query.isFetching && <LinearProgress sx={{ height: 2 }} />}
-      <TableContainer sx={{ maxHeight: '60vh' }}><Table size="small" stickyHeader aria-label="Órdenes de compra pendientes" sx={{ ...tableSx, minWidth: 850 }}>
-        <TableHead><TableRow><TableCell>Cliente</TableCell><TableCell>Contrato / orden</TableCell><TableCell>Producto</TableCell><TableCell align="right">Kg pendientes</TableCell><TableCell align="right">Masters pendientes</TableCell><TableCell align="right">Semanas de atraso</TableCell></TableRow></TableHead>
+      <TableContainer sx={{ maxHeight: '60vh' }}><Table size="small" stickyHeader aria-label="Órdenes de compra pendientes" sx={{ ...tableSx, minWidth: 1000 }}>
+        <TableHead><TableRow><TableCell>Cliente</TableCell><TableCell>Contrato / orden</TableCell><TableCell>Código de producto</TableCell><TableCell>Producto</TableCell><TableCell align="right">Kg pendientes</TableCell><TableCell align="right">Masters pendientes</TableCell><TableCell align="right">Semanas de atraso</TableCell></TableRow></TableHead>
         <TableBody>{orders.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage).map(order => <TableRow key={order.key} hover>
           <TableCell>{order.lines[0]?.client}</TableCell>
           <TableCell sx={{ fontWeight: 800 }}>{order.contractNumber}</TableCell>
-          {(['product', 'pendingKg', 'pendingMasters', 'delayWeeks'] as const).map(column => <TableCell key={column} align={column === 'product' ? 'left' : 'right'} sx={column === 'delayWeeks' && order.delayWeeks > 0 ? { bgcolor: '#fee2e2', color: '#b91c1c' } : undefined}>
-            <Stack spacing={0.5}>{order.lines.map((line, index) => <Box key={index} sx={{ height: 28, display: 'flex', alignItems: 'center', justifyContent: column === 'product' ? 'flex-start' : 'flex-end', whiteSpace: 'nowrap' }}>
+          {(['itemCode', 'product', 'pendingKg', 'pendingMasters', 'delayWeeks'] as const).map(column => <TableCell key={column} align={column === 'product' || column === 'itemCode' ? 'left' : 'right'} sx={column === 'delayWeeks' && order.delayWeeks > 0 ? { bgcolor: '#fee2e2', color: '#b91c1c' } : undefined}>
+            <Stack spacing={0.5}>{order.lines.map((line, index) => <Box key={index} sx={{ height: 28, display: 'flex', alignItems: 'center', justifyContent: column === 'product' || column === 'itemCode' ? 'flex-start' : 'flex-end', whiteSpace: 'nowrap' }}>
               {column === 'delayWeeks' ? <Chip size="small" label={line.delayWeeks} color={line.delayWeeks > 0 ? 'error' : 'default'} variant="outlined" /> : column === 'pendingKg' || column === 'pendingMasters' ? amount(line[column]) : line[column]}
             </Box>)}</Stack>
           </TableCell>)}
         </TableRow>)}</TableBody>
-        {!!orders.length && <TableFooter><TableRow><TableCell colSpan={3}>Total de líneas filtradas · {lines.length}</TableCell><TableCell align="right">{amount(totalKg)}</TableCell><TableCell align="right">{amount(totalMasters)}</TableCell><TableCell /></TableRow></TableFooter>}
+        {!!orders.length && <TableFooter><TableRow><TableCell colSpan={4}>Total de líneas filtradas · {lines.length}</TableCell><TableCell align="right">{amount(totalKg)}</TableCell><TableCell align="right">{amount(totalMasters)}</TableCell><TableCell /></TableRow></TableFooter>}
       </Table></TableContainer>
       {!orders.length && !query.isLoading && query.data && <Box sx={{ p: 3, textAlign: 'center' }}><Typography fontWeight={700}>{hasFilters ? 'Sin coincidencias para estos filtros' : 'No hay órdenes pendientes'}</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{hasFilters ? 'Prueba otro contrato, producto o cliente.' : 'La fuente no devolvió líneas pendientes en esta consulta.'}</Typography></Box>}
       {!query.data && query.isError && <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>No hay datos disponibles. Reintenta la consulta.</Typography>}
