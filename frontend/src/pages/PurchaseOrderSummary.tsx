@@ -10,6 +10,7 @@ import type { OrderSummaryAmounts, OrderSummaryLine, OrderSummaryResponse } from
 import { sumOrderSummary } from '../utils/purchaseOrderSummary';
 
 const summaryColumns = ['Cliente', 'Estilo', 'Talla', 'Solicitado (Kilos)', 'Producido (Kilos)', 'Pendiente de producir (Kilos)', 'Atrasado (Kilos)', '% atrasado', 'HOSO Pequeño (lb)', 'HOSO Grande (lb)', 'HOSO total (lb, pendiente)'];
+const summaryHeaderLines = [['Cliente'], ['Estilo'], ['Talla'], ['Solicitado', '(Kilos)'], ['Producido', '(Kilos)'], ['Pendiente de', 'producir (Kilos)'], ['Atrasado', '(Kilos)'], ['%', 'atrasado'], ['HOSO Pequeño', '(lb)'], ['HOSO Grande', '(lb)'], ['HOSO total', '(lb, pendiente)']];
 function summaryValue(client: string, line: OrderSummaryLine, column: string): string | number {
   return [client, line.estilo, line.talla, line.solicitado, line.producido, line.pendiente_producir, line.atrasado, line.pct_atrasado,
     line.libras_hoso['Pequeño'], line.libras_hoso.Grande, line.libras_hoso_total][Number(column)];
@@ -37,7 +38,7 @@ export default function PurchaseOrderSummary({ userId }: { userId: string }) {
   const total = !filtered && query.data ? query.data.total_general : sumOrderSummary(clients.map(row => row.total));
   const availablePeriods = [...new Set([...initialPeriods, ...(query.data?.pedidos_disponibles ?? []), ...periods])];
   const error = isAxiosError(query.error) && typeof query.error.response?.data?.error === 'string' ? query.error.response.data.error : 'No se pudo consultar el resumen de órdenes.';
-  return <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+  return <Stack spacing={1.5} useFlexGap sx={{ minWidth: 0, height: '100%', minHeight: 0, overflow: 'hidden', '& > :not(.order-summary-table)': { flexShrink: 0 } }}>
     <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
       <Stack><Typography variant="h5" fontWeight={800}>Resumen de órdenes de compra</Typography><Typography variant="body2" color="text.secondary">Solicitado, producido y pendiente por cliente, estilo y talla · HOSO del pendiente</Typography></Stack>
       <Button variant="outlined" startIcon={<RefreshOutlinedIcon />} disabled={query.isFetching} onClick={() => void query.refetch()}>Actualizar</Button>
@@ -52,21 +53,25 @@ export default function PurchaseOrderSummary({ userId }: { userId: string }) {
     {query.isError && <Alert severity="error" action={<Button color="inherit" onClick={() => void query.refetch()}>Reintentar</Button>}>{error}{query.data ? ' Se conserva la última consulta correcta; revisa su fecha.' : ''}</Alert>}
     {query.isLoading && <Skeleton variant="rounded" height={200} />}
     {query.data && <>
-      <Paper variant="outlined" sx={{ borderRadius: 2.5, overflow: 'hidden' }}>
-        {query.isFetching && <LinearProgress />}
-        <TableContainer sx={{ maxHeight: '65vh' }}><Table stickyHeader size="small" aria-label="Resumen de órdenes de compra" sx={{ minWidth: 1500,
-          '& th': { bgcolor: '#f5f7fb', fontWeight: 700 }, '& td, & th': { px: 2, py: 1.7, whiteSpace: 'nowrap', fontSize: 13 }, '& td': { fontVariantNumeric: 'tabular-nums' } }}>
+      <Paper className="order-summary-table" variant="outlined" sx={{ borderRadius: 2.5, overflow: 'hidden', flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+        {query.isFetching && <LinearProgress sx={{ flexShrink: 0 }} />}
+        <TableContainer sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}><Table stickyHeader size="small" aria-label="Resumen de órdenes de compra" sx={{ width: '100%', tableLayout: 'fixed',
+          '& th': { bgcolor: '#f5f7fb', fontWeight: 700, verticalAlign: 'middle' },
+          '& thead th span': { overflowWrap: 'normal', wordBreak: 'normal' },
+          '& td, & th': { px: { xs: 0.5, md: 1 }, py: 1.25, whiteSpace: 'normal', overflowWrap: 'anywhere', fontSize: 13, lineHeight: 1.5 },
+          '& td': { fontVariantNumeric: 'tabular-nums' } }}>
+          <colgroup>{[12, 8, 7, 9, 9, 11, 9, 7, 9, 9, 10].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}</colgroup>
           <TableHead><TableRow>{summaryColumns.map((label, i) => <TableCell key={label} align={i > 2 ? 'right' : 'left'}>
-            <Stack direction="row" alignItems="center" justifyContent={i > 2 ? 'flex-end' : 'space-between'} gap={0.5}>
-              <span>{label}</span><ColumnFilter label={label} selected={columnFilters[String(i)] ?? []}
+            <Stack direction="row" alignItems="center" justifyContent={i > 2 ? 'flex-end' : 'space-between'} gap={0.25} sx={{ '& > span': { minWidth: 0 }, '& button': { p: 0.25, flexShrink: 0 } }}>
+              <span>{summaryHeaderLines[i].map((text, index) => <Fragment key={text}>{index > 0 && <br />}{text}</Fragment>)}</span>{i < 3 && <ColumnFilter label={label} selected={columnFilters[String(i)] ?? []}
                 options={columnFilterOptions(all.flatMap(row => row.lineas.map(line => summaryValue(row.cliente, line, String(i)))), value => typeof value === 'number' ? `${amount(value)}${i === 7 ? '%' : ''}` : value)}
-                onChange={values => setColumnFilters(previous => ({ ...previous, [String(i)]: values }))} />
+                onChange={values => setColumnFilters(previous => ({ ...previous, [String(i)]: values }))} />}
             </Stack>
           </TableCell>)}</TableRow></TableHead>
           <TableBody>{clients.map(clientRow => {
             const groups = [...new Set(clientRow.lineas.map(line => line.estilo))].map(estilo => ({ estilo, lines: clientRow.lineas.filter(line => line.estilo === estilo) }));
             return <Fragment key={clientRow.cliente}>{groups.map((group, groupIndex) => <Fragment key={group.estilo}>
-              {group.lines.map((line, i) => <Fragment key={line.talla}><TableRow hover>
+              {group.lines.map((line, i) => <Fragment key={line.talla}><TableRow hover sx={line.atrasado > 0 ? { bgcolor: '#fff1f2', '&:hover': { bgcolor: '#ffe4e6' } } : undefined}>
                 <TableCell sx={{ fontWeight: 700 }}>{groupIndex === 0 && i === 0 ? clientRow.cliente : ''}</TableCell><TableCell sx={{ fontWeight: 700 }}>{i === 0 ? group.estilo : ''}</TableCell><TableCell>{line.talla}</TableCell><AmountCells row={line} />
               </TableRow>{line.aviso && <TableRow><TableCell colSpan={11}><Alert severity="warning">{line.aviso}</Alert></TableCell></TableRow>}</Fragment>)}
               {group.lines.length > 1 && <TableRow sx={{ bgcolor: '#fafbfd', '& td': { fontWeight: 700 } }}><TableCell /><TableCell colSpan={2}>Subtotal {group.estilo}</TableCell><AmountCells row={sumOrderSummary(group.lines)} /></TableRow>}
