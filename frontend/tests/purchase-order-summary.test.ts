@@ -14,3 +14,11 @@ test('subtotales suman importes de origen y calculan porcentaje ponderado sobre 
   assert.equal(row.libras_hoso.Grande, 5);
   assert.equal(sumOrderSummary([]).pct_atrasado, 0);
 });
+
+test('convierte kilos a libras sin redondear importes intermedios', async () => {
+  const { summaryWeight } = await import('../src/utils/purchaseOrderSummary');
+  assert.equal(summaryWeight(100, 'kg'), 100);
+  assert.equal(summaryWeight(0, 'lb'), 0);
+  assert.ok(Math.abs(summaryWeight(0.45359237, 'lb') - 1) < 1e-12);
+  assert.ok(Math.abs(summaryWeight(100, 'lb') - 220.46226218487757) < 1e-10);
+});

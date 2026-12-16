@@ -11,3 +11,8 @@ export function sumOrderSummary(rows: OrderSummaryAmounts[]): OrderSummaryAmount
   result.pct_atrasado = result.solicitado ? result.atrasado / result.solicitado * 100 : 0;
   return result;
 }
+
+export type OrderSummaryUnit = 'kg' | 'lb';
+export function summaryWeight(kilos: number, unit: OrderSummaryUnit): number {
+  return unit === 'lb' ? kilos / 0.45359237 : kilos;
+}

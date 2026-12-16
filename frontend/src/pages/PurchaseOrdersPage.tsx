@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { Alert, Box, Button, Chip, LinearProgress, Paper, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableFooter, TableHead, TablePagination, TableRow, Typography } from '@mui/material';
@@ -60,12 +60,12 @@ export default function PurchaseOrdersPage({ userId }: { userId: string }) {
       <TableContainer sx={{ maxHeight: '60vh' }}><Table size="small" stickyHeader aria-label="Órdenes de compra pendientes" sx={{ ...tableSx, minWidth: 1000 }}>
         <TableHead><TableRow>{activeColumns.map(column => <TableCell key={column.key} align={column.numeric ? 'right' : 'left'}>
           <Stack direction="row" alignItems="center" justifyContent={column.numeric ? 'flex-end' : 'space-between'} gap={0.5} sx={{ whiteSpace: 'nowrap' }}>
-            <span>{column.label}</span><ColumnFilter label={column.label} selected={columnFilters[column.key] ?? []}
+            <span>{column.label}</span>{!column.numeric && <ColumnFilter label={column.label} selected={columnFilters[column.key] ?? []}
               options={columnFilterOptions(all.map(line => line[column.key]), value => typeof value === 'number' ? amount(value) : value)}
-              onChange={values => { setColumnFilters(previous => ({ ...previous, [column.key]: values })); resetPage(); }} />
+              onChange={values => { setColumnFilters(previous => ({ ...previous, [column.key]: values })); resetPage(); }} />}
           </Stack>
         </TableCell>)}</TableRow></TableHead>
-        <TableBody>{orders.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage).map(order => <TableRow key={order.key} hover>
+        <TableBody>{orders.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage).map(order => <Fragment key={order.key}><TableRow hover>
           <TableCell>{order.lines[0]?.client}</TableCell>
           <TableCell sx={{ fontWeight: 800 }}>{order.contractNumber}</TableCell>
           {(['itemCode', 'product', 'pendingKg', 'pendingMasters', 'delayWeeks'] as const).map(column => <TableCell key={column} align={column === 'product' || column === 'itemCode' ? 'left' : 'right'} sx={column === 'delayWeeks' && order.delayWeeks > 0 ? { bgcolor: '#fee2e2', color: '#b91c1c' } : undefined}>
@@ -73,7 +73,13 @@ export default function PurchaseOrdersPage({ userId }: { userId: string }) {
               {column === 'delayWeeks' ? <Chip size="small" label={line.delayWeeks} color={line.delayWeeks > 0 ? 'error' : 'default'} variant="outlined" /> : column === 'pendingKg' || column === 'pendingMasters' ? amount(line[column]) : line[column]}
             </Box>)}</Stack>
           </TableCell>)}
-        </TableRow>)}</TableBody>
+        </TableRow>
+        <TableRow sx={{ bgcolor: '#e0f2fe', '& td': { fontWeight: 700, borderTop: '1px solid #bae6fd' } }}>
+          <TableCell colSpan={4}>Subtotal {order.client} · {order.contractNumber}</TableCell>
+          <TableCell align="right">{amount(order.pendingKg)}</TableCell>
+          <TableCell align="right">{amount(order.pendingMasters)}</TableCell>
+          <TableCell align="right"><Chip size="small" label={order.delayWeeks} color={order.delayWeeks > 0 ? 'error' : 'default'} variant="outlined" title="Mayor atraso de las líneas del contrato" /></TableCell>
+        </TableRow></Fragment>)}</TableBody>
         {!!orders.length && <TableFooter><TableRow><TableCell colSpan={4}>Total de líneas filtradas · {lines.length}</TableCell><TableCell align="right">{amount(totalKg)}</TableCell><TableCell align="right">{amount(totalMasters)}</TableCell><TableCell /></TableRow></TableFooter>}
       </Table></TableContainer>
       {!orders.length && !query.isLoading && query.data && <Box sx={{ p: 3, textAlign: 'center' }}><Typography fontWeight={700}>{hasFilters ? 'Sin coincidencias para estos filtros' : 'No hay órdenes pendientes'}</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{hasFilters ? 'Prueba otro contrato, producto o cliente.' : 'La fuente no devolvió líneas pendientes en esta consulta.'}</Typography></Box>}
