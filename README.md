@@ -238,6 +238,22 @@ revisión antes de registrar. Configuración, vinculación y pruebas locales en
 
 ### Órdenes de Compra
 
+El menú Exportaciones contiene dos páginas independientes: **Órdenes de compra activas**
+(permiso `ordenes_compra`, conserva los accesos existentes) y **Resumen de órdenes de compra**
+(permiso `resumen_ordenes_compra`, asignable desde Usuarios). Cada API exige el permiso de su página;
+ninguno concede acceso a la otra. Los administradores tienen acceso a ambas.
+Los filtros están en los encabezados de las tablas, con selección múltiple y limpieza individual o general.
+El resumen conserva arriba solamente el selector de períodos para consultar la API.
+El resumen usa `GET /api/purchase-orders/summary?pedidos=2026-Q3Q4,2027-Q1Q2`,
+que consulta `/api/externo/resumen-pedido` en el mismo servidor HTTPS configurado,
+con `unidad=kg` y `hoso=pendiente`, y la misma clave privada del backend.
+Permite seleccionar períodos y filtrar cliente, estilo y talla. Presenta kilos solicitados,
+producidos, pendientes y atrasados, porcentaje atrasado y HOSO en libras por tamaño y total.
+Los importes por línea y los totales sin filtros se conservan del origen; los subtotales
+por estilo y los totales filtrados suman las líneas visibles y calculan el porcentaje
+como atrasado / solicitado. No se recalcula el pendiente restando solicitado y producido.
+
+
 En Exportaciones → Órdenes de Compra se consultan los pendientes del servicio externo
 `/api/externo/ordenes-venta`. La conexión usa `PURCHASE_ORDERS_API_URL` y
 `PURCHASE_ORDERS_API_KEY` en `backend/.env`; la clave no debe definirse como variable
@@ -245,8 +261,8 @@ En Exportaciones → Órdenes de Compra se consultan los pendientes del servicio
 
 El endpoint local `GET /api/purchase-orders` exige sesión, contraseña actualizada y
 permiso `ordenes_compra` (los administradores tienen acceso implícito). El permiso
-se asigna desde Usuarios. La pantalla agrupa por contrato y cliente, permite buscar
-producto/código y filtrar cliente, talla y atraso; los totales corresponden a las
+se asigna desde Usuarios. La pantalla de órdenes activas agrupa por contrato y cliente y permite filtrar
+por las columnas de la tabla; los totales corresponden a las
 líneas filtradas. El atraso de una orden es el máximo de sus líneas, no su suma.
 La actualización es cada minuto y también manual, con fecha de origen y de consulta.
 

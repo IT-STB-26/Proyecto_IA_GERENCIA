@@ -60,7 +60,7 @@ test('la ruta exige el permiso propio y admite administrador; otros permisos no 
   const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve));
   try {
     const url = `http://127.0.0.1:${server.address().port}/orders`;
-    for (const permissions of ['', 'cargas', 'inventario', 'compra_materia_prima']) assert.equal((await fetch(url, { headers: { permissions } })).status, 403);
+    for (const permissions of ['', 'cargas', 'inventario', 'compra_materia_prima', 'resumen_ordenes_compra']) assert.equal((await fetch(url, { headers: { permissions } })).status, 403);
     assert.equal(calls, 0);
     for (const permissions of ['ordenes_compra', 'admin']) {
       const response = await fetch(url, { headers: { permissions } });

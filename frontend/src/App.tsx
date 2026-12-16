@@ -7,6 +7,7 @@ import PeladoPage from './pages/PeladoPage';
 import LoginPage from './pages/LoginPage';
 import ChangePasswordPage from './pages/ChangePasswordPage';
 import UsersPage from './pages/UsersPage';
+import PurchaseOrderSummary from './pages/PurchaseOrderSummary';
 import PurchaseOrdersPage from './pages/PurchaseOrdersPage';
 import PreloadPage from './pages/PreloadPage';
 import InventoryPage from './pages/InventoryPage';
@@ -47,6 +48,7 @@ const PERMISO_POR_VISTA: Record<DashboardView, Permiso> = {
   'inventario-pt': 'inventario_pt',
   carga: 'cargas',
   'ordenes-compra': 'ordenes_compra',
+  'resumen-ordenes-compra': 'resumen_ordenes_compra',
   'inventario-fresco': 'inventario_fresco',
   prestamos: 'prestamos',
   enfermeria: 'enfermeria',
@@ -71,6 +73,7 @@ const VIEW_ORDER: DashboardView[] = [
   'inventario-pt',
   'carga',
   'ordenes-compra',
+  'resumen-ordenes-compra',
   'inventario-fresco',
   'prestamos',
   'enfermeria',
@@ -207,6 +210,8 @@ export default function App() {
           <PreloadPage canViewInventory={tienePermiso(user, 'inventario')} userId={user.id} onInventory={() => { setCurrentView('inventory'); persistView('inventory'); }} />
         ) : view === 'ordenes-compra' ? (
           <PurchaseOrdersPage userId={user.id} />
+        ) : view === 'resumen-ordenes-compra' ? (
+          <PurchaseOrderSummary userId={user.id} />
         ) : view === 'enfermeria' ? (
           <EnfermeriaPage />
         ) : view === 'prestamos' ? (

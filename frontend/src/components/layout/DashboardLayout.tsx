@@ -46,6 +46,7 @@ import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import DataObjectIcon from '@mui/icons-material/DataObject';
 import BarChartOutlinedIcon from '@mui/icons-material/BarChartOutlined';
+import SummarizeOutlinedIcon from '@mui/icons-material/SummarizeOutlined';
 import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined';
 import TrendingUpOutlinedIcon from '@mui/icons-material/TrendingUpOutlined';
 import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined';
@@ -75,6 +76,7 @@ export type DashboardView =
   | 'inventario-pt'
   | 'carga'
   | 'ordenes-compra'
+  | 'resumen-ordenes-compra'
   | 'inventario-fresco'
   | 'prestamos'
   | 'enfermeria'
@@ -124,7 +126,8 @@ const NAVIGATION_GROUPS: NavigationGroup[] = [
   { id: 'inventario', label: 'Exportaciones', icon: <LocalShippingOutlinedIcon fontSize="small" />, items: [
     { view: 'inventory', label: 'Inventario Exportaciones', permission: 'inventario', icon: <Inventory2OutlinedIcon fontSize="small" /> },
     { view: 'inventario-pt', label: 'Inventario', permission: 'inventario_pt', icon: <Inventory2OutlinedIcon fontSize="small" /> },
-    { view: 'ordenes-compra', label: 'Órdenes de Compra', permission: 'ordenes_compra', icon: <ShoppingCartOutlinedIcon fontSize="small" /> },
+    { view: 'ordenes-compra', label: 'Órdenes de compra activas', permission: 'ordenes_compra', icon: <ShoppingCartOutlinedIcon fontSize="small" /> },
+    { view: 'resumen-ordenes-compra', label: 'Resumen de órdenes de compra', permission: 'resumen_ordenes_compra', icon: <SummarizeOutlinedIcon fontSize="small" /> },
     { view: 'carga', label: 'Carga', permission: 'cargas', icon: <AssignmentOutlinedIcon fontSize="small" /> },
     { view: 'exportaciones', label: 'Exportaciones', permission: 'exportaciones', icon: <LocalShippingOutlinedIcon fontSize="small" /> },
   ] },
@@ -186,6 +189,7 @@ export default function DashboardLayout({
     setRefreshFailed(false);
     try {
       if (currentView === 'ordenes-compra') await queryClient.refetchQueries({ queryKey: ['purchase-orders', user.id], type: 'active' }, { throwOnError: true });
+      if (currentView === 'resumen-ordenes-compra') await queryClient.refetchQueries({ queryKey: ['purchase-order-summary', user.id], type: 'active' }, { throwOnError: true });
       else await refreshDashboard();
     } catch {
       setRefreshFailed(true);

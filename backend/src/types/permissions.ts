@@ -24,6 +24,7 @@ export const PERMISOS = [
   'ordenar_estilos_inventario',
   'cargas',
   'ordenes_compra',
+  'resumen_ordenes_compra',
   'inventario_fresco',
   'prestamos',
   'enfermeria',

@@ -1,0 +1,83 @@
+import { Fragment, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
+import { Alert, Button, LinearProgress, MenuItem, Paper, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableFooter, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
+import ColumnFilter from '../components/tables/ColumnFilter';
+import { columnFilterOptions, matchesColumnFilters, type ColumnFilters } from '../utils/columnFilters';
+import { apiClient } from '../api/client';
+import type { OrderSummaryAmounts, OrderSummaryLine, OrderSummaryResponse } from '../types/purchaseOrderSummary';
+import { sumOrderSummary } from '../utils/purchaseOrderSummary';
+
+const summaryColumns = ['Cliente', 'Estilo', 'Talla', 'Solicitado (Kilos)', 'Producido (Kilos)', 'Pendiente de producir (Kilos)', 'Atrasado (Kilos)', '% atrasado', 'HOSO Pequeño (lb)', 'HOSO Grande (lb)', 'HOSO total (lb, pendiente)'];
+function summaryValue(client: string, line: OrderSummaryLine, column: string): string | number {
+  return [client, line.estilo, line.talla, line.solicitado, line.producido, line.pendiente_producir, line.atrasado, line.pct_atrasado,
+    line.libras_hoso['Pequeño'], line.libras_hoso.Grande, line.libras_hoso_total][Number(column)];
+}
+const initialPeriods = ['2026-Q3Q4', '2027-Q1Q2'];
+const amount = (value: number) => value.toLocaleString('es-HN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const time = (value: string | null) => value ? new Date(value).toLocaleString('es-HN', { timeZone: 'America/Tegucigalpa' }) : 'No informada';
+function AmountCells({ row }: { row: OrderSummaryAmounts }) {
+  return <>{[row.solicitado, row.producido, row.pendiente_producir, row.atrasado, row.pct_atrasado, row.libras_hoso['Pequeño'], row.libras_hoso.Grande, row.libras_hoso_total].map((value, i) =>
+    <TableCell key={i} align="right" sx={{ fontWeight: i === 2 || i === 7 ? 700 : 'inherit' }}>{amount(value)}{i === 4 ? '%' : ''}</TableCell>)}</>;
+}
+
+export default function PurchaseOrderSummary({ userId }: { userId: string }) {
+  const [columnFilters, setColumnFilters] = useState<ColumnFilters>({});
+  const [periods, setPeriods] = useState(initialPeriods);
+  const query = useQuery({ queryKey: ['purchase-order-summary', userId, periods.join(',')],
+    queryFn: async ({ signal }) => (await apiClient.get<OrderSummaryResponse>('/purchase-orders/summary', { params: { pedidos: periods.join(',') }, signal })).data,
+    staleTime: 30_000, refetchInterval: 60_000, retry: 1 });
+  const all = query.data?.clientes ?? [];
+  const filtered = Object.values(columnFilters).some(values => values.length);
+  const clients = all.map(row => {
+    const lineas = row.lineas.filter(line => matchesColumnFilters(columnFilters, key => summaryValue(row.cliente, line, key)));
+    return { ...row, lineas, total: filtered ? sumOrderSummary(lineas) : row.total };
+  }).filter(row => row.lineas.length);
+  const total = !filtered && query.data ? query.data.total_general : sumOrderSummary(clients.map(row => row.total));
+  const availablePeriods = [...new Set([...initialPeriods, ...(query.data?.pedidos_disponibles ?? []), ...periods])];
+  const error = isAxiosError(query.error) && typeof query.error.response?.data?.error === 'string' ? query.error.response.data.error : 'No se pudo consultar el resumen de órdenes.';
+  return <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+    <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+      <Stack><Typography variant="h5" fontWeight={800}>Resumen de órdenes de compra</Typography><Typography variant="body2" color="text.secondary">Solicitado, producido y pendiente por cliente, estilo y talla · HOSO del pendiente</Typography></Stack>
+      <Button variant="outlined" startIcon={<RefreshOutlinedIcon />} disabled={query.isFetching} onClick={() => void query.refetch()}>Actualizar</Button>
+    </Stack>
+    <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2.5 }}><Stack direction="row" gap={1.5} useFlexGap flexWrap="wrap">
+      <TextField size="small" select label="Períodos de pedidos" value={periods} SelectProps={{ multiple: true }} sx={{ minWidth: 270 }} onChange={event => {
+        const value = typeof event.target.value === 'string' ? event.target.value.split(',') : event.target.value as string[];
+        if (value.length) setPeriods(value);
+      }}>{availablePeriods.map(value => <MenuItem key={value} value={value}>{value}</MenuItem>)}</TextField>
+      {filtered && <Button onClick={() => setColumnFilters({})}>Limpiar todos los filtros</Button>}
+    </Stack></Paper>
+    {query.isError && <Alert severity="error" action={<Button color="inherit" onClick={() => void query.refetch()}>Reintentar</Button>}>{error}{query.data ? ' Se conserva la última consulta correcta; revisa su fecha.' : ''}</Alert>}
+    {query.isLoading && <Skeleton variant="rounded" height={200} />}
+    {query.data && <>
+      <Paper variant="outlined" sx={{ borderRadius: 2.5, overflow: 'hidden' }}>
+        {query.isFetching && <LinearProgress />}
+        <TableContainer sx={{ maxHeight: '65vh' }}><Table stickyHeader size="small" aria-label="Resumen de órdenes de compra" sx={{ minWidth: 1500,
+          '& th': { bgcolor: '#f5f7fb', fontWeight: 700 }, '& td, & th': { px: 2, py: 1.7, whiteSpace: 'nowrap', fontSize: 13 }, '& td': { fontVariantNumeric: 'tabular-nums' } }}>
+          <TableHead><TableRow>{summaryColumns.map((label, i) => <TableCell key={label} align={i > 2 ? 'right' : 'left'}>
+            <Stack direction="row" alignItems="center" justifyContent={i > 2 ? 'flex-end' : 'space-between'} gap={0.5}>
+              <span>{label}</span><ColumnFilter label={label} selected={columnFilters[String(i)] ?? []}
+                options={columnFilterOptions(all.flatMap(row => row.lineas.map(line => summaryValue(row.cliente, line, String(i)))), value => typeof value === 'number' ? `${amount(value)}${i === 7 ? '%' : ''}` : value)}
+                onChange={values => setColumnFilters(previous => ({ ...previous, [String(i)]: values }))} />
+            </Stack>
+          </TableCell>)}</TableRow></TableHead>
+          <TableBody>{clients.map(clientRow => {
+            const groups = [...new Set(clientRow.lineas.map(line => line.estilo))].map(estilo => ({ estilo, lines: clientRow.lineas.filter(line => line.estilo === estilo) }));
+            return <Fragment key={clientRow.cliente}>{groups.map((group, groupIndex) => <Fragment key={group.estilo}>
+              {group.lines.map((line, i) => <Fragment key={line.talla}><TableRow hover>
+                <TableCell sx={{ fontWeight: 700 }}>{groupIndex === 0 && i === 0 ? clientRow.cliente : ''}</TableCell><TableCell sx={{ fontWeight: 700 }}>{i === 0 ? group.estilo : ''}</TableCell><TableCell>{line.talla}</TableCell><AmountCells row={line} />
+              </TableRow>{line.aviso && <TableRow><TableCell colSpan={11}><Alert severity="warning">{line.aviso}</Alert></TableCell></TableRow>}</Fragment>)}
+              {group.lines.length > 1 && <TableRow sx={{ bgcolor: '#fafbfd', '& td': { fontWeight: 700 } }}><TableCell /><TableCell colSpan={2}>Subtotal {group.estilo}</TableCell><AmountCells row={sumOrderSummary(group.lines)} /></TableRow>}
+            </Fragment>)}<TableRow sx={{ bgcolor: '#f5f7f9', '& td': { fontWeight: 700 } }}><TableCell colSpan={3}>Subtotal {clientRow.cliente}</TableCell><AmountCells row={clientRow.total} /></TableRow>
+            {clientRow.total.aviso && <TableRow><TableCell colSpan={11}><Alert severity="warning">{clientRow.total.aviso}</Alert></TableCell></TableRow>}</Fragment>;
+          })}{!clients.length && <TableRow><TableCell colSpan={11} align="center">No hay resultados para los filtros seleccionados.</TableCell></TableRow>}</TableBody>
+          <TableFooter sx={{ position: 'sticky', bottom: 0, zIndex: 2, bgcolor: '#eaf3fa', '& td': { fontWeight: 800, color: 'text.primary', borderTop: '1px solid #cbd5e1' } }}><TableRow><TableCell colSpan={3}>{filtered ? 'Total filtrado' : 'Total'}</TableCell><AmountCells row={total} /></TableRow></TableFooter>
+        </Table></TableContainer>
+      </Paper>
+      {total.aviso && <Alert severity="warning">{total.aviso}</Alert>}
+      <Typography variant="caption" color="text.secondary">Actualización de origen: {time(query.data.actualizado)} · Consulta: {time(query.data.fetchedAt)} · actualización automática cada minuto</Typography>
+    </>}
+  </Stack>;
+}
