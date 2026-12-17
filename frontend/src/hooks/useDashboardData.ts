@@ -172,6 +172,34 @@ export function useIqfLive() {
   return { ...query, refreshNow };
 }
 
+/** Publica tarjetas y salas juntas, únicamente cuando termina toda la actualización. */
+export function usePeladoLive(minHours: number | null, turno: string) {
+  const load = async () => {
+    // Evita reutilizar los cortes independientes de la caché del servidor.
+    const actividadPromise = fetchPeladoPorSala(true);
+    const [hoy, actividad, salas, tallas] = await Promise.all([
+      fetchPeladoLibrasHoy(true),
+      actividadPromise,
+      minHours === null && !turno ? actividadPromise : fetchPeladoPorSala(true, minHours, turno),
+      fetchPeladoLibrasHoyTalla(true),
+    ]);
+    if ([actividad.dia, salas.dia, tallas.dia].some(dia => dia !== hoy.dia)) {
+      throw new Error('El día de producción cambió durante la actualización. Intenta actualizar nuevamente.');
+    }
+    return { hoy, actividad, salas, tallas };
+  };
+  return useQuery({
+    queryKey: ['dashboard', 'pelado-live:coordinado-v1', minHours, turno],
+    queryFn: load,
+    meta: manualRefreshMeta(load),
+    staleTime: LIVE_REFRESH_INTERVAL_MS,
+    refetchInterval: LIVE_REFRESH_INTERVAL_MS,
+    refetchIntervalInBackground: true,
+  });
+}
+
+export type PeladoLiveQuery = ReturnType<typeof usePeladoLive>;
+
 export function usePeladoLibrasHoy() {
   const queryClient = useQueryClient();
   const queryKey = ['dashboard', 'pelado-libras-hoy:todas-las-libras-v2'] as const;

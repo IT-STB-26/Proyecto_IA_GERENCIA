@@ -32,7 +32,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import FilterAltOutlinedIcon from '@mui/icons-material/FilterAltOutlined';
 import { apiClient } from '../../api/client';
 import { useFilters } from '../../context/FiltersContext';
-import { usePeladoPorSala } from '../../hooks/useDashboardData';
+import type { PeladoLiveQuery } from '../../hooks/useDashboardData';
 import { PeladoSalaRow } from '../../types';
 import PeladoTallaWidget from '../charts/PeladoTallaWidget';
 import { formatPeriodo, formatValue } from '../../utils/format';
@@ -115,7 +115,7 @@ function readStoredHours(userId: string): string {
   }
 }
 
-export default function PeladoPorSalaTable({ userId, onMinHoursChange }: { userId: string; onMinHoursChange?: (value: number | null) => void }) {
+export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: { live: PeladoLiveQuery; userId: string; onMinHoursChange?: (value: number | null) => void }) {
   const { filters } = useFilters();
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
   const previousPositions = useRef(new Map<string, number>());
@@ -132,7 +132,8 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange }: { userI
   const parsedHours = Number(minHours);
   const hoursThreshold = minHours !== '' && Number.isFinite(parsedHours) && parsedHours >= 0 && parsedHours <= 24 ? parsedHours : null;
   useEffect(() => { onMinHoursChange?.(hoursThreshold); }, [hoursThreshold, onMinHoursChange]);
-  const { data, isLoading, isError, error, dataUpdatedAt } = usePeladoPorSala(hoursThreshold, filters.turno);
+  const { isLoading, isError, error, dataUpdatedAt } = live;
+  const data = live.data?.salas;
   const validHours = minHours === '' || (Number.isFinite(parsedHours) && parsedHours >= 0 && parsedHours <= 24);
   const dailyQuery = useQuery<SalaDailyRow[]>({
     queryKey: [vista === 'mes' ? 'pelado-por-sala-diario:mensual-scope-v5-todas' : 'pelado-por-sala-diario:periodos-scope-v4-todas', vista, reportFilters, hoursThreshold],

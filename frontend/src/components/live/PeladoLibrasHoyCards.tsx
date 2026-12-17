@@ -12,7 +12,7 @@ import PeladoMetaMensual from './PeladoMetaMensual';
 import PeladoMetaDiaria from './PeladoMetaDiaria';
 import PeladoLibrasPorHora from './PeladoLibrasPorHora';
 import ContentCutOutlinedIcon from '@mui/icons-material/ContentCutOutlined';
-import { usePeladoLibrasHoy, usePeladoLibrasHoyTalla, usePeladoPorSala } from '../../hooks/useDashboardData';
+import type { PeladoLiveQuery } from '../../hooks/useDashboardData';
 import { formatPeriodo, formatValue } from '../../utils/format';
 import { PeladoLibrasHoyEstilo } from '../../types';
 import { getPeladoSizeLeaders } from '../../utils/peladoTallas';
@@ -149,15 +149,15 @@ function EstiloCard({
   );
 }
 
-export default function PeladoLibrasHoyCards({ canEditGoal }: { canEditGoal: boolean }) {
-  const { data, isLoading, isError, error, dataUpdatedAt } = usePeladoLibrasHoy();
-  const { data: actividad, isError: actividadError } = usePeladoPorSala();
-  const { data: produccionTallas, isError: tallasError } = usePeladoLibrasHoyTalla(true);
-  const tallas = getPeladoSizeLeaders(!tallasError && produccionTallas && produccionTallas.dia === data?.dia ? produccionTallas.tallas : []);
+export default function PeladoLibrasHoyCards({ canEditGoal, live }: { canEditGoal: boolean; live: PeladoLiveQuery }) {
+  const { isLoading, isError, error, dataUpdatedAt } = live;
+  const data = live.data?.hoy;
+  const actividad = live.data?.actividad;
+  const tallas = getPeladoSizeLeaders(live.data?.tallas.tallas ?? []);
   const tallaDominante = tallas.principal;
   const tallaSiguiente = tallas.siguiente;
   const personasActivas = actividad?.salas.reduce((total, sala) => total + sala.personasActivas, 0) ?? 0;
-  const librasPorPersona = !actividadError && actividad && actividad.dia === data?.dia && personasActivas > 0
+  const librasPorPersona = actividad && actividad.dia === data?.dia && personasActivas > 0
     ? (data.librasPorHoraPromedio ?? 0) / personasActivas
     : null;
   const estilosConLibras = data?.estilos.filter((estilo) => estilo.libras > 0) ?? [];

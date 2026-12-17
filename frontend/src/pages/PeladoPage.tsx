@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { usePeladoLive } from '../hooks/useDashboardData';
+import { useFilters } from '../context/FiltersContext';
 import { Box, Collapse, IconButton, Paper, Stack, Tooltip, Typography } from '@mui/material';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -11,6 +13,8 @@ import PeladoEstiloWidget from '../components/charts/PeladoEstiloWidget';
 
 export default function PeladoPage({ userId, canEditGoal }: { userId: string; canEditGoal: boolean }) {
   const [roomMinHours, setRoomMinHours] = useState<number | null>(null);
+  const { filters } = useFilters();
+  const live = usePeladoLive(roomMinHours, filters.turno);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   return (
@@ -76,10 +80,10 @@ export default function PeladoPage({ userId, canEditGoal }: { userId: string; ca
         </Collapse>
       </Paper>
 
-      <PeladoLibrasHoyCards canEditGoal={canEditGoal} />
+      <PeladoLibrasHoyCards canEditGoal={canEditGoal} live={live} />
       <PeladoDiasTrabajados />
       <PeladoEstiloWidget minHours={roomMinHours} />
-      <PeladoPorSalaTable userId={userId} onMinHoursChange={setRoomMinHours} />
+      <PeladoPorSalaTable live={live} userId={userId} onMinHoursChange={setRoomMinHours} />
     </Stack>
   );
 }
