@@ -14,6 +14,7 @@ import { planPreload, LoadLine, ITEM_FIELDS } from '../services/preload-planner'
 import { listPreloads, savePreload, getPreload, updatePreload, listLoadEdits, deletePreload, getLatestClientPreload } from '../services/preload.service';
 
 import { buildLoadReport, exportLoadReport } from '../services/load-report';
+import { buildPreloadTraceability } from '../services/preload-traceability';
 
 import { editCandidates, additionalEditCandidates, applyLoadEdit, completePreload, syncPreloadLots } from '../services/load-edit';
 
@@ -199,6 +200,21 @@ router.delete('/preloads/:id', asyncHandler(async (req, res) => {
     res.status(409).json({ error: 'La carga cambió. Actualiza el historial antes de eliminarla.' }); return;
   }
   res.json({ message: 'Carga eliminada. El registro y su historial se conservan.' });
+}));
+
+router.get('/preloads/:id/traceability', asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647) {
+    res.status(400).json({ error: 'Carga no válida.' }); return;
+  }
+  const load = await getPreload(id);
+  if (!load) { res.status(404).json({ error: 'Carga no encontrada.' }); return; }
+  const buffer = await buildPreloadTraceability(load.items, load.notes);
+  if (!buffer) { res.status(404).json({ error: 'La carga no tiene producto asignado para generar trazabilidad.' }); return; }
+  const filename = `Trazabilidad_Carga_${id}_${String(load.notes ?? '').replace(/[^a-zA-Z0-9_-]/g, '_')}.xlsx`;
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(buffer);
 }));
 
 router.get('/preloads/:id/report', asyncHandler(async (req, res) => {

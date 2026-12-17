@@ -35,6 +35,7 @@ export default function PreloadPage({ onInventory, userId, canViewInventory }: {
   const [historyOpen, setHistoryOpen] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
+  const [traceDownloading, setTraceDownloading] = useState(false);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const invalidRange = !!from && !!to && from > to;
@@ -72,6 +73,23 @@ export default function PreloadPage({ onInventory, userId, canViewInventory }: {
     } catch { setDownloadError('No se pudo descargar la tabla. Intenta nuevamente.'); }
     finally { setDownloading(false); }
   };
+  const downloadTraceability = async () => {
+    if (!selected || traceDownloading) return;
+    setTraceDownloading(true); setDownloadError('');
+    try {
+      const response = await apiClient.get(`/inventory/preloads/${selected.id}/traceability`, { responseType: 'blob' });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Trazabilidad_Carga_${selected.id}_${selected.notes.replace(/[^a-zA-Z0-9_-]/g, '_')}.xlsx`;
+      document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err: any) {
+      let message = 'No se pudo descargar la trazabilidad de esta carga. Intenta nuevamente.';
+      try { message = JSON.parse(await err.response.data.text()).error || message; } catch { /* Use fallback for network errors. */ }
+      setDownloadError(message);
+    } finally { setTraceDownloading(false); }
+  };
   const remove = async () => {
     if (!deleteTarget || deleting) return;
     setDeleting(true); setDeleteError('');
@@ -104,7 +122,7 @@ export default function PreloadPage({ onInventory, userId, canViewInventory }: {
       </Stack></Collapse>
     </Stack></Paper>
     {selected && total && <>
-      <Stack direction="row" gap={2} alignItems="center" flexWrap="wrap"><Typography variant="h6" fontWeight={800}>Carga #{selected.id}</Typography><Chip label={total.missing ? 'Con faltantes' : 'Completa'} color={total.missing ? 'warning' : 'success'} size="small" /><ToggleButtonGroup size="small" exclusive value={unit} onChange={(_, next) => { if (next) setUnit(next); }}><ToggleButton value="lbs">Libras</ToggleButton><ToggleButton value="kg">Kilos</ToggleButton></ToggleButtonGroup><Button variant="outlined" startIcon={<RefreshOutlinedIcon />} disabled={updating || editing} onClick={() => void updatePreload()}>{updating ? 'Actualizando precarga…' : 'Actualizar precarga'}</Button><Button disabled={updating} variant="contained" startIcon={<EditOutlinedIcon />} onClick={() => setEditing(true)}>Editar carga</Button><Button variant="outlined" startIcon={<DownloadOutlinedIcon />} disabled={downloading || updating} onClick={() => void download()}>{downloading ? 'Descargando…' : 'Descargar PDF'}</Button><Button disabled={updating} color="error" variant="outlined" startIcon={<DeleteOutlineIcon />} onClick={() => { setDeleteError(''); setDeleteTarget(selected); }}>Eliminar carga</Button></Stack>
+      <Stack direction="row" gap={2} alignItems="center" flexWrap="wrap"><Typography variant="h6" fontWeight={800}>Carga #{selected.id}</Typography><Chip label={total.missing ? 'Con faltantes' : 'Completa'} color={total.missing ? 'warning' : 'success'} size="small" /><ToggleButtonGroup size="small" exclusive value={unit} onChange={(_, next) => { if (next) setUnit(next); }}><ToggleButton value="lbs">Libras</ToggleButton><ToggleButton value="kg">Kilos</ToggleButton></ToggleButtonGroup><Button variant="outlined" startIcon={<RefreshOutlinedIcon />} disabled={updating || editing} onClick={() => void updatePreload()}>{updating ? 'Actualizando precarga…' : 'Actualizar precarga'}</Button><Button disabled={updating} variant="contained" startIcon={<EditOutlinedIcon />} onClick={() => setEditing(true)}>Editar carga</Button><Button variant="outlined" startIcon={<DownloadOutlinedIcon />} disabled={downloading || updating} onClick={() => void download()}>{downloading ? 'Descargando…' : 'Descargar PDF'}</Button><Button variant="outlined" startIcon={<DownloadOutlinedIcon />} disabled={traceDownloading || updating || editing} onClick={() => void downloadTraceability()}>{traceDownloading ? 'Descargando trazabilidad…' : 'Descargar Trazabilidad'}</Button><Button disabled={updating} color="error" variant="outlined" startIcon={<DeleteOutlineIcon />} onClick={() => { setDeleteError(''); setDeleteTarget(selected); }}>Eliminar carga</Button></Stack>
       <Typography color="text.secondary">Solicitados: {total.requested.toLocaleString()} · Asignados: {total.assigned.toLocaleString()} · Faltantes: {total.missing.toLocaleString()} seriales</Typography>
       {selected.notes && <Typography sx={{ whiteSpace: 'pre-wrap' }}>Código Embarque: {selected.notes}</Typography>}
       {total.missing > 0 && <Alert severity="warning">Carga parcial. Los faltantes quedan registrados para revisión; no se sustituyen automáticamente por otros productos.</Alert>}
