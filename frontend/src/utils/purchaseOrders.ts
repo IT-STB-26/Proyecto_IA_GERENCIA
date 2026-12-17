@@ -20,3 +20,16 @@ export function groupPurchaseOrders(lines: PurchaseOrderLine[]): PurchaseOrder[]
   }
   return [...orders.values()].sort((a, b) => b.delayWeeks - a.delayWeeks || a.contractNumber.localeCompare(b.contractNumber, 'es') || a.client.localeCompare(b.client, 'es'));
 }
+
+export function groupPurchaseOrderClients(orders: PurchaseOrder[]) {
+  const clients = new Map<string, { client: string; orders: PurchaseOrder[]; pendingKg: number; pendingMasters: number; delayWeeks: number }>();
+  for (const order of orders) {
+    const client = clients.get(order.client) ?? { client: order.client, orders: [], pendingKg: 0, pendingMasters: 0, delayWeeks: 0 };
+    client.orders.push(order);
+    client.pendingKg += order.pendingKg;
+    client.pendingMasters += order.pendingMasters;
+    client.delayWeeks = Math.max(client.delayWeeks, order.delayWeeks);
+    clients.set(order.client, client);
+  }
+  return [...clients.values()].sort((a, b) => b.delayWeeks - a.delayWeeks || a.client.localeCompare(b.client, 'es'));
+}

@@ -9,7 +9,7 @@ import { columnFilterOptions, matchesColumnFilters, type ColumnFilters } from '.
 import type { PurchaseOrderLine } from '../types/purchaseOrders';
 import { apiClient } from '../api/client';
 import type { PurchaseOrdersResponse } from '../types/purchaseOrders';
-import { groupPurchaseOrders } from '../utils/purchaseOrders';
+import { groupPurchaseOrderClients, groupPurchaseOrders } from '../utils/purchaseOrders';
 
 const amount = (value: number) => value.toLocaleString('es-HN', { maximumFractionDigits: 2 });
 const time = (value: string | null) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('es-HN', { timeZone: 'America/Tegucigalpa' }) : 'No informada';
@@ -30,10 +30,11 @@ export default function PurchaseOrdersPage({ userId }: { userId: string }) {
   const all = query.data?.lines ?? [];
   const lines = all.filter(line => matchesColumnFilters(columnFilters, key => line[key as keyof PurchaseOrderLine]));
   const orders = groupPurchaseOrders(lines);
+  const clients = groupPurchaseOrderClients(orders);
   const totalKg = lines.reduce((sum, line) => sum + line.pendingKg, 0);
   const totalMasters = lines.reduce((sum, line) => sum + line.pendingMasters, 0);
   const lateOrders = orders.filter(order => order.delayWeeks > 0).length;
-  const currentPage = Math.min(page, Math.max(0, Math.ceil(orders.length / rowsPerPage) - 1));
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(clients.length / rowsPerPage) - 1));
   const resetPage = () => { setPage(0); };
   const clear = () => { setColumnFilters({}); resetPage(); };
   const hasFilters = Object.values(columnFilters).some(values => values.length);
@@ -65,26 +66,26 @@ export default function PurchaseOrdersPage({ userId }: { userId: string }) {
               onChange={values => { setColumnFilters(previous => ({ ...previous, [column.key]: values })); resetPage(); }} />}
           </Stack>
         </TableCell>)}</TableRow></TableHead>
-        <TableBody>{orders.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage).map(order => <Fragment key={order.key}><TableRow hover>
-          <TableCell>{order.lines[0]?.client}</TableCell>
+        <TableBody>{clients.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage).map(client => <Fragment key={client.client}>{client.orders.map((order, orderIndex) => <TableRow hover key={order.key}>
+          {orderIndex === 0 && <TableCell rowSpan={client.orders.length} sx={{ verticalAlign: 'top', fontWeight: 700 }}>{client.client}</TableCell>}
           <TableCell sx={{ fontWeight: 800 }}>{order.contractNumber}</TableCell>
           {(['itemCode', 'product', 'pendingKg', 'pendingMasters', 'delayWeeks'] as const).map(column => <TableCell key={column} align={column === 'product' || column === 'itemCode' ? 'left' : 'right'} sx={column === 'delayWeeks' && order.delayWeeks > 0 ? { bgcolor: '#fee2e2', color: '#b91c1c' } : undefined}>
             <Stack spacing={0.5}>{order.lines.map((line, index) => <Box key={index} sx={{ height: 28, display: 'flex', alignItems: 'center', justifyContent: column === 'product' || column === 'itemCode' ? 'flex-start' : 'flex-end', whiteSpace: 'nowrap' }}>
               {column === 'delayWeeks' ? <Chip size="small" label={line.delayWeeks} color={line.delayWeeks > 0 ? 'error' : 'default'} variant="outlined" /> : column === 'pendingKg' || column === 'pendingMasters' ? amount(line[column]) : line[column]}
             </Box>)}</Stack>
           </TableCell>)}
-        </TableRow>
+        </TableRow>)}
         <TableRow sx={{ bgcolor: '#e0f2fe', '& td': { fontWeight: 700, borderTop: '1px solid #bae6fd' } }}>
-          <TableCell colSpan={4}>Subtotal {order.client} · {order.contractNumber}</TableCell>
-          <TableCell align="right">{amount(order.pendingKg)}</TableCell>
-          <TableCell align="right">{amount(order.pendingMasters)}</TableCell>
-          <TableCell align="right"><Chip size="small" label={order.delayWeeks} color={order.delayWeeks > 0 ? 'error' : 'default'} variant="outlined" title="Mayor atraso de las líneas del contrato" /></TableCell>
+          <TableCell colSpan={4}>Subtotal {client.client}</TableCell>
+          <TableCell align="right">{amount(client.pendingKg)}</TableCell>
+          <TableCell align="right">{amount(client.pendingMasters)}</TableCell>
+          <TableCell align="right"><Chip size="small" label={client.delayWeeks} color={client.delayWeeks > 0 ? 'error' : 'default'} variant="outlined" title="Mayor atraso de las órdenes del cliente" /></TableCell>
         </TableRow></Fragment>)}</TableBody>
         {!!orders.length && <TableFooter><TableRow><TableCell colSpan={4}>Total de líneas filtradas · {lines.length}</TableCell><TableCell align="right">{amount(totalKg)}</TableCell><TableCell align="right">{amount(totalMasters)}</TableCell><TableCell /></TableRow></TableFooter>}
       </Table></TableContainer>
       {!orders.length && !query.isLoading && query.data && <Box sx={{ p: 3, textAlign: 'center' }}><Typography fontWeight={700}>{hasFilters ? 'Sin coincidencias para estos filtros' : 'No hay órdenes pendientes'}</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{hasFilters ? 'Prueba otro contrato, producto o cliente.' : 'La fuente no devolvió líneas pendientes en esta consulta.'}</Typography></Box>}
       {!query.data && query.isError && <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>No hay datos disponibles. Reintenta la consulta.</Typography>}
-      <TablePagination component="div" count={orders.length} page={currentPage} rowsPerPage={rowsPerPage} onPageChange={(_, value) => setPage(value)} onRowsPerPageChange={event => { setRowsPerPage(Number(event.target.value)); setPage(0); }} rowsPerPageOptions={[10, 25, 50]} labelRowsPerPage="Órdenes por página" labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`} />
+      <TablePagination component="div" count={clients.length} page={currentPage} rowsPerPage={rowsPerPage} onPageChange={(_, value) => setPage(value)} onRowsPerPageChange={event => { setRowsPerPage(Number(event.target.value)); setPage(0); }} rowsPerPageOptions={[10, 25, 50]} labelRowsPerPage="Clientes por página" labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`} />
     </Paper>
     {query.data && <Stack direction="row" justifyContent="space-between" gap={1} useFlexGap flexWrap="wrap"><Typography variant="caption" color="text.secondary">Actualización de origen: {time(query.data.updatedAt)} · Consulta: {time(query.data.fetchedAt)}</Typography><Typography variant="caption" color="text.secondary">Origen: órdenes de venta · actualización automática cada minuto</Typography></Stack>}
   </Stack>;
