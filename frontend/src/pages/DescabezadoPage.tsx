@@ -1,12 +1,12 @@
 import PeriodTotalComparison from '../components/charts/PeriodTotalComparison';
-import { Box, Stack, Paper, Typography } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
 import SetMealOutlinedIcon from '@mui/icons-material/SetMealOutlined';
 import ProcessFilters from '../components/filters/ProcessFilters';
 import ResumenCards from '../components/live/ResumenCards';
 import WidgetDataTable from '../components/charts/WidgetDataTable';
 import { useProcesoResumen } from '../hooks/useDashboardData';
 import { DescabezadoResumen } from '../types';
-import { formatPeriodo, formatValue } from '../utils/format';
+import { formatPeriodo } from '../utils/format';
 const TABLE_H = 440;
 
 export default function DescabezadoPage() {
@@ -63,18 +63,6 @@ export default function DescabezadoPage() {
           },
         ]}
       />
-
-      {data?.salas.map(sala => (
-        <Paper key={sala.sala} variant="outlined" sx={{ p: 2 }}>
-          <Typography fontWeight={800} mb={1}>{sala.sala} · Hoy</Typography>
-          <Stack direction="row" spacing={3} flexWrap="wrap" useFlexGap>
-            <Typography>{formatValue(sala.personasActivas)} personas</Typography>
-            <Typography>{formatValue(sala.librasPeladasHoy)} lbs registradas</Typography>
-            <Typography>{formatValue(sala.librasPorHora)} lbs/h</Typography>
-            <Typography>{formatValue(sala.horasTrabajadas, 'decimal')} horas trabajadas</Typography>
-          </Stack>
-        </Paper>
-      ))}
 
       <Box sx={{ flexShrink: 0 }}>
         <Typography variant="subtitle2" fontWeight={800}>Libras Descabezadas — Comparación mensual</Typography>
