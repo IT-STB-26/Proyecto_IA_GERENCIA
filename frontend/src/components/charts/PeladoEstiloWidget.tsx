@@ -22,6 +22,7 @@ import { peladoWidgets } from '../../config/dashboardConfig';
 import { usePeladoLibrasHoy, usePeladoLibrasHoyTalla, usePeladoPorSala } from '../../hooks/useDashboardData';
 import { getPeladoSizeLeaders } from '../../utils/peladoTallas';
 import { useFilters } from '../../context/FiltersContext';
+import { usePreviousMonthComparison } from '../../hooks/usePreviousMonthComparison';
 
 const BASE_TITLE = 'Libras Peladas por Estilo';
 const BASE_SUBTITLE = 'Día y semana: rango seleccionado · mes: año seleccionado · turno del filtro';
@@ -53,11 +54,12 @@ type Vista = 'total' | 'dia' | 'semana' | 'mes';
 
 /**
  * Libras peladas por estilo totalizadas sobre el rango de fechas y turno
- * elegidos en GlobalFilters, igual que el resumen de estilos superior.
+ * elegidos en GlobalFilters, con comparativo del mes anterior en la vista total.
  */
 export default function PeladoEstiloWidget({ minHours = null }: { minHours?: number | null }) {
   const [tallaOpen, setTallaOpen] = useState(false);
   const [vista, setVista] = useState<Vista>('total');
+  const comparison = usePreviousMonthComparison('pelado-por-estilo-dia');
   const { filters } = useFilters();
   const { data: hoy } = usePeladoLibrasHoy();
   const { data: tallasHoy, isError: tallasHoyError } = usePeladoLibrasHoyTalla(vista === 'dia');
@@ -165,6 +167,7 @@ export default function PeladoEstiloWidget({ minHours = null }: { minHours?: num
     <ChartWidget
       autoHeight
       config={config}
+      comparison={vista === 'total' ? comparison : undefined}
       queryParams={queryParams}
       transform={transformRows}
       actions={
