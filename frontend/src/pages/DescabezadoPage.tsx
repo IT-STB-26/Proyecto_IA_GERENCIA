@@ -1,3 +1,4 @@
+import PeriodTotalComparison from '../components/charts/PeriodTotalComparison';
 import { Box, Stack, Paper, Typography } from '@mui/material';
 import SetMealOutlinedIcon from '@mui/icons-material/SetMealOutlined';
 import ProcessFilters from '../components/filters/ProcessFilters';
@@ -76,6 +77,8 @@ export default function DescabezadoPage() {
       ))}
 
       <Box sx={{ flexShrink: 0 }}>
+        <Typography variant="subtitle2" fontWeight={800}>Libras Descabezadas — Comparación mensual</Typography>
+        <PeriodTotalComparison endpoint="descabezado-por-dia" valueField="total" unitLabel="lbs HOSO" />
         <WidgetDataTable
           title="Libras Descabezadas"
           subtitle="Día y semana: rango seleccionado · mes: año seleccionado · personas sin repetir por período"

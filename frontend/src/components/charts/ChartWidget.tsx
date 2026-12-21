@@ -58,7 +58,7 @@ type ViewMode = 'table' | 'chart' | 'trend';
 export default function ChartWidget({ config, actions, rowOrder, onRowReorder, columnOrder, onColumnReorder, emptyText = 'Sin datos para los filtros seleccionados.', comparison, transform, workedHours, queryParams, autoHeight = false }: ChartWidgetProps) {
   const { data, isLoading, isError, error } = useWidgetData(config.endpoint, queryParams);
   const { showCharts } = useFilters();
-  const [preferredView, setView] = useState<ViewMode>('chart');
+  const [preferredView, setView] = useState<ViewMode>(config.defaultView ?? 'chart');
   const view = showCharts ? preferredView : 'table';
   const [report, setReport] = useState<'rate' | 'hours'>('rate');
   const showHours = Boolean(workedHours) && report === 'hours';

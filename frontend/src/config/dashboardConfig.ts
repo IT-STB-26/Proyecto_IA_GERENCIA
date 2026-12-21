@@ -23,6 +23,7 @@ export const dashboardWidgets: ChartConfig[] = [
   },
   {
     id: 'iqf-libras-hora-dia',
+    defaultView: 'table',
     type: 'table',
     title: 'Rendimientos IQF x Hora — Diario',
     subtitle: 'Rango de fechas seleccionado · promedio de libras/hora por línea IQF',
@@ -44,6 +45,7 @@ export const dashboardWidgets: ChartConfig[] = [
   },
   {
     id: 'iqf-libras-hora-mes',
+    defaultView: 'table',
     type: 'table',
     title: 'Rendimientos IQF x Hora — Mensual',
     subtitle: 'Últimos 12 meses (independiente del filtro de fechas)',

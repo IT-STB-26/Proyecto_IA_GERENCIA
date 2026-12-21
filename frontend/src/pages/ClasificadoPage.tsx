@@ -1,3 +1,4 @@
+import { usePreviousMonthComparison } from '../hooks/usePreviousMonthComparison';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Box, Button, Checkbox, Dialog, DialogContent, DialogTitle, Divider, FormControlLabel, IconButton, Popover, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -48,6 +49,8 @@ export default function ClasificadoPage({ user }: { user: AuthUser }) {
   const [machinesSaveError, setMachinesSaveError] = useState('');
   const { data, isLoading, isError, error, dataUpdatedAt } =
     useProcesoResumen<ClasificadoResumen>('clasificado-resumen');
+  const machineComparison = usePreviousMonthComparison('clasificado-por-maquina', 'libras',
+    (row) => !hiddenMachines.has(String(row.maquina ?? '')));
   const { data: machineData } = useWidgetData('clasificado-por-maquina');
   const { data: sizeOrder, isError: sizeOrderError } = useQuery<SizeOrderResponse>({
     queryKey: SIZE_ORDER_QUERY_KEY,
@@ -202,6 +205,7 @@ export default function ClasificadoPage({ user }: { user: AuthUser }) {
 
       <ChartWidget
         config={porMaquina}
+        comparison={machineComparison}
         transform={(rows) => rows.filter((row) => !hiddenMachines.has(String(row.maquina ?? '')))}
         emptyText={machines.length > 0
           ? 'Ninguna máquina seleccionada — marca al menos una en “Máquinas”.'

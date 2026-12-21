@@ -53,8 +53,7 @@ type Vista = 'total' | 'dia' | 'semana' | 'mes';
 
 /**
  * Libras peladas por estilo totalizadas sobre el rango de fechas y turno
- * elegidos en GlobalFilters (a diferencia de PeladoLibrasHoyCards, que
- * siempre muestra el día actual).
+ * elegidos en GlobalFilters, igual que el resumen de estilos superior.
  */
 export default function PeladoEstiloWidget({ minHours = null }: { minHours?: number | null }) {
   const [tallaOpen, setTallaOpen] = useState(false);

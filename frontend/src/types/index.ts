@@ -409,6 +409,8 @@ export interface ChartConfig {
   type: ChartType;
   /** Título mostrado en la tarjeta */
   title: string;
+  /** Vista inicial cuando el widget permite alternar tabla y gráfica. */
+  defaultView?: 'table' | 'chart';
   /** Subtítulo opcional */
   subtitle?: string;
   /** Endpoint de datos: /api/dashboard/{endpoint} */
