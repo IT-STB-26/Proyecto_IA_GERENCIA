@@ -34,5 +34,5 @@ test('publica los cuatro procesos juntos y usa una sola caché para el conjunto'
   assert.ok(['descabezado', 'clasificado', 'pelado', 'iqf'].every(key => result[key].ok));
   assert.ok(Number.isFinite(Date.parse(result.actualizado)));
   assert.deepEqual(result.pelado.data.salas, [{ sala: 'SALA DESCABEZADO', personasActivas: 107 }]);
-  assert.deepEqual(keys, ['produccion-tiempo-real:v8:pelado-todas-las-salas']);
+  assert.deepEqual(keys, ['produccion-tiempo-real:v9:personal-ultimo-chequeo-del-dia']);
 });

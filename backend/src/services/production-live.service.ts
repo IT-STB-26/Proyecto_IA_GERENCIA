@@ -5,7 +5,7 @@ import { getClassifiedLineMachines, getIqfLineAssignments, getPeelingDailyGoal }
 
 import { runStbQuery } from './stb.service';
 import { STAFF_CHECKS_FROM } from './production-staff.queries';
-import { pickNumber, pickString } from '../utils/rows';
+import { pickNumber } from '../utils/rows';
 
 export async function getLiveProductionLines(area: 'clasificado' | 'iqf' = 'clasificado') {
   const [activities, mapping] = await Promise.all([
@@ -23,7 +23,7 @@ export async function getLiveCheckCounts() {
   const [rows, mapping, iqfMapping] = await Promise.all([
     runStbQuery(`
       DECLARE @Now datetime = CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Central America Standard Time' AS datetime);
-      SELECT d.IdEmpleado, d.idActividad, h.IdLineaProduccion, CONVERT(varchar(8),d.HoraHasta,108) Salida, CONVERT(varchar(8),@Now,108) Corte,
+      SELECT d.IdEmpleado, d.idActividad, h.IdLineaProduccion,
         ROW_NUMBER() OVER (PARTITION BY d.IdEmpleado ORDER BY d.HoraDesde DESC, d.IdPagoGrupalAsistenciaDetalle DESC) Orden
       ${STAFF_CHECKS_FROM}
       WHERE h.Fecha >= CAST(@Now AS date) AND h.Fecha < DATEADD(day, 1, CAST(@Now AS date))
@@ -40,8 +40,7 @@ export function countLiveChecks(rows: import('./sql.service').SqlRow[], mapping:
   const maquinas = [1, 2, 3].map(numero => ({ numero, personas: 0 }));
   const iqfs = [1, 2, 3].map(numero => ({ numero, personas: 0 }));
   for (const row of rows.filter(row => pickNumber(row, 'Orden') === 1)) {
-    const exit = pickString(row, 'Salida');
-    if (exit && exit <= pickString(row, 'Corte')) continue;
+    // Conserva la última línea chequeada hoy, incluso después de la salida.
     const machine = mapping[String(pickNumber(row, 'IdLineaProduccion'))];
     if (machine) maquinas[machine - 1].personas++;
     const iqf = iqfMapping[String(pickNumber(row, 'IdLineaProduccion'))];
@@ -74,7 +73,7 @@ async function section<T>(name: string, loader: () => Promise<T>): Promise<LiveS
 }
 
 export async function getProductionLive(forceRefresh = false) {
-  return withTtlCache('produccion-tiempo-real:v8:pelado-todas-las-salas', PRODUCTION_LIVE_CACHE_MS, async () => {
+  return withTtlCache('produccion-tiempo-real:v9:personal-ultimo-chequeo-del-dia', PRODUCTION_LIVE_CACHE_MS, async () => {
     const personal = getLiveCheckCounts();
     const checks = () => personal;
     const [descabezado, clasificado, pelado, iqf] = await Promise.all([

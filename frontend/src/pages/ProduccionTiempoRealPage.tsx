@@ -190,7 +190,7 @@ function ProductionLineSettings({ area = 'clasificado' }: { area?: 'clasificado'
     <Dialog open={open} onClose={close} fullWidth maxWidth="md">
       <DialogTitle>{isIqf ? 'Líneas de producción por IQF' : 'Líneas de producción por máquina · Clasificado'}</DialogTitle>
       <DialogContent>
-        <Typography variant="body2" mb={2}>Selecciona {isIqf ? 'las líneas de producción de cada IQF' : 'las líneas de producción de cada máquina'}. Al asignar una opción, desaparece de las listas de los otros dos equipos. Si la quitas, vuelve a estar disponible. La asignación se comparte con todos los usuarios. Las personas se cuentan por su último chequeo vigente.</Typography>
+        <Typography variant="body2" mb={2}>Selecciona {isIqf ? 'las líneas de producción de cada IQF' : 'las líneas de producción de cada máquina'}. Al asignar una opción, desaparece de las listas de los otros dos equipos. Si la quitas, vuelve a estar disponible. La asignación se comparte con todos los usuarios. Las personas se cuentan por su último chequeo de hoy, aunque ya haya pasado su hora de salida.</Typography>
         {query.isError && <Alert severity="error">No se pudieron cargar las líneas de producción.</Alert>}
         <TextField select fullWidth size="small" label="Área / proceso" value={selectedArea}
           disabled={!query.data || saving} onChange={event => setSelectedArea(event.target.value)}>
