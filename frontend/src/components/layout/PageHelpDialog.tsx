@@ -160,13 +160,12 @@ const PAGE_HELP: Record<DashboardView, PageHelp> = {
   },
   rendimientos: {
     title: 'Rendimientos',
-    purpose: 'Consulta el rendimiento diario de producción comparando las libras descongeladas con las libras producidas de programa y rechazo.',
+    purpose: 'Compara las libras empacadas con las clasificadas, relacionando las órdenes con sus lotes de compra.',
     sections: [
-      { title: 'Resumen de hoy', body: 'Las tarjetas siempre muestran el día actual y se actualizan automáticamente cada minuto. Son independientes del rango seleccionado para la tabla.' },
-      { title: 'Rango de fechas', body: 'Desde, Hasta y Mes consultan la fecha de salida o descongelado. El reporte se actualiza al cambiar el período.' },
-      { title: 'Columnas configurables', body: 'Abre la configuración para quitar, agregar o reordenar columnas. La selección se guarda para tu usuario.' },
-      { title: 'Filtros y ordenamiento', body: 'El icono de filtro de cada encabezado permite seleccionar valores o establecer rangos numéricos. También puedes ordenar cualquier columna y buscar en todos los datos.' },
-      { title: 'Promedios', body: 'En cada fila, programa, rechazo y general se calculan dividiendo sus libras producidas entre las libras descongeladas. En el Gran total y las tarjetas se muestra el promedio simple de los porcentajes de las filas, igual que en el reporte original.' },
+      { title: 'Indicadores', body: 'El rendimiento es empacadas ÷ clasificadas × 100. Año y mes acumulan hasta la fecha final elegida; el período usa todo el rango. La merma es compradas menos clasificadas y puede ser negativa.' },
+      { title: 'Rango de fechas', body: 'Los filtros Desde, Hasta y Mes usan la fecha de compra. Las OP se incluyen por su lote, aunque se produzcan después de la compra. Los sobrantes se contabilizan por su fecha de origen.' },
+      { title: 'Gráfica', body: 'La gráfica está oculta al entrar. Mostrar gráfica permite comparar el rendimiento diario con la referencia del año.' },
+      { title: 'Tablas', body: 'Consulta Rendimiento diario, Lotes clasificados, OP empacadas y Detalle de OP por lote. Puedes buscar, filtrar por columna y ordenar los datos. El gran total suma las filas visibles y recalcula el porcentaje con las libras acumuladas.' },
     ],
   },
   'power-bi': {

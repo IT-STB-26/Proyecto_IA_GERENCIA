@@ -503,31 +503,25 @@ const PAGE_DEV_DETAILS: Record<DashboardView, PageDevDetails> = {
   },
   rendimientos: {
     title: 'Rendimientos',
-    summary: 'Rendimiento diario de producción descongelada y fresca. Fuente: PlantaEmpacadora.',
+    summary: 'Rendimiento por fecha de compra. Fuentes: STB_data y PlantaEmpacadora.',
     blocks: [
       {
-        heading: 'Fuente y agrupación',
+        heading: 'Fuentes',
         bullets: [
-          '`AV_Ship_TotalLibras` para descongelado y `AV_Ship_TotalLibras_fresco` para fresco.',
-          '`OPship` relaciona cada salida con sus órdenes; `AV_OrdenesProduccion_TotalLibras` aporta las libras y `AV_LotesRemision.ClienteTipoTexto` clasifica PROGRAMA / RECHAZO.',
-          'Agrupa por `FechaCarga`, `TipoDestinoTexto` y `TipoEstiloTexto` dentro del rango seleccionado.',
+          'STB_data: CL_LoteCompra.LibrasAdquiridas aporta la base clasificada del reporte y las lagunas distintas por finca.',
+          'PlantaEmpacadora: AV_MateriaPrima, filtrada por TipoMateria FRESCO, aporta las compras por FechaProduccion.',
+          'AV_OrdenesProduccion_TotalLibras.TotalLibras aporta el empaque; LoteProduccion se relaciona con CL_LoteCompra.CodigoLote.',
+          'SobrantesMasteres aporta Libras por FechaOrigen, excluyendo Anulado. Cada fuente se agrega separadamente para evitar duplicación.',
         ],
       },
       {
-        heading: 'Cálculos',
+        heading: 'Cálculos y consulta',
         bullets: [
-          'Libras descongeladas = participación proporcional de cada OP en las libras del SHIP.',
-          'Total producido = libras programa + libras rechazo.',
-          'Promedio programa / rechazo / general = libras respectivas ÷ total libras descongeladas.',
-          'Los porcentajes del total general son el promedio simple de los porcentajes de las filas visibles, reproduciendo el criterio del reporte original.',
-        ],
-      },
-      {
-        heading: 'API y archivos',
-        bullets: [
-          '`GET /api/rendimientos?fechaInicial=YYYY-MM-DD&fechaFinal=YYYY-MM-DD`.',
-          '`backend/src/services/rendimientos.service.ts` y `frontend/src/pages/RendimientosPage.tsx`.',
-          'Permiso backend: `requirePermission(\'rendimientos\')`.',
+          'Rendimiento = empacadas ÷ clasificadas × 100; sin base clasificada se devuelve null.',
+          'Merma = compradas − clasificadas. Vs. año = rendimiento diario − rendimiento anual, en puntos porcentuales.',
+          'Año y mes acumulan desde su inicio hasta fechaFinal; período usa fechaInicial y fechaFinal.',
+          'GET /api/rendimientos?fechaInicial=YYYY-MM-DD&fechaFinal=YYYY-MM-DD devuelve indicadores, diario, lotes, ordenes y detalle.',
+          'El rango se aplica a la fecha de compra del lote; la fecha de producción de la OP puede ser posterior.',
         ],
       },
       ARQUITECTURA_COMUN,

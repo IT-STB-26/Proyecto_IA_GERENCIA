@@ -15,13 +15,13 @@ router.get('/', asyncHandler(async (req, res) => {
     res.status(400).json({ error: 'El rango de fechas no es válido.' });
     return;
   }
-  const rows = await withTtlCache(
-    JSON.stringify(['rendimientos-produccion:v1', { fechaInicial, fechaFinal }]),
+  const report = await withTtlCache(
+    JSON.stringify(['rendimientos-produccion:v2:compra-empaque', { fechaInicial, fechaFinal }]),
     reportCacheTtl(fechaFinal, fechaInicial),
     () => getRendimientosProduccion(fechaInicial, fechaFinal),
     req.query.refresh === 'true',
   );
-  res.json({ rows });
+  res.json(report);
 }));
 
 router.get('/preferences', asyncHandler(async (_req, res) => {
