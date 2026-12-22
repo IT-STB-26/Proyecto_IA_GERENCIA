@@ -131,3 +131,11 @@ export function useFilters(): FiltersContextValue {
   if (!ctx) throw new Error('useFilters debe usarse dentro de <FiltersProvider>');
   return ctx;
 }
+
+
+/** Contexto local sin preferencias ni solicitudes autenticadas para la pantalla compartida. */
+export function ReadOnlyFiltersProvider({children}:{children:ReactNode}) {
+  const value=useMemo<FiltersContextValue>(()=>({filters:buildDefaultFilters(),showCharts:false,showChartValues:false,
+    setShowCharts:()=>undefined,setShowChartValues:()=>undefined,setFilters:()=>undefined,updateFilter:()=>undefined,resetFilters:()=>undefined}),[]);
+  return <FiltersContext.Provider value={value}>{children}</FiltersContext.Provider>;
+}

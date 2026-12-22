@@ -26,6 +26,7 @@ function clockFromEnv(name: string, fallback: string): string {
 }
 
 export const env = {
+  RANKINGS_SHARE_ORIGIN: process.env.RANKINGS_SHARE_ORIGIN?.trim() ?? '',
   NODE_ENV: process.env.NODE_ENV ?? 'development',
   PORT: numberFromEnv('PORT', 3002, 1, 65535),
   CORS_ORIGIN: process.env.CORS_ORIGIN ?? '',

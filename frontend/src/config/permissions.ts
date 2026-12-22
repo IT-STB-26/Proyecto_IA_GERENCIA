@@ -33,6 +33,7 @@ export const PERMISOS = [
   'reportes_ejecutivos',
   'personal',
   'rankings',
+  'generar_codigos_rankings',
   'power_bi',
   'usuarios',
   'asistente_ia',
@@ -70,6 +71,7 @@ export const PERMISO_LABELS: Record<Permiso, string> = {
   reportes_ejecutivos: 'Reportes Ejecutivos',
   personal: 'Personal',
   rankings: 'Rankings',
+  generar_codigos_rankings: 'Generar códigos de acceso a Rankings',
   power_bi: 'Power BI',
   usuarios: 'Usuarios',
   asistente_ia: 'Asistente IA',
@@ -95,7 +97,7 @@ export interface PermisoArea { id: string; label: string; paginas: PermisoPagina
 export const PERMISO_AREAS: PermisoArea[] = [
   { id: 'resumen', label: 'Resumen gerencial', paginas: [
     { permiso: 'produccion_tiempo_real', internos: [{ permiso: 'asignar_lineas_produccion', label: 'Asignar líneas a Clasificado e IQF' }] }, { permiso: 'reportes_ejecutivos' }, { permiso: 'resumen_procesos' }, { permiso: 'personal' },
-    { permiso: 'rankings' }, { permiso: 'rendimientos' }, { permiso: 'power_bi' },
+    { permiso: 'rankings', internos: [{ permiso: 'generar_codigos_rankings', label: 'Generar códigos de acceso (24 horas)' }] }, { permiso: 'rendimientos' }, { permiso: 'power_bi' },
   ] },
   { id: 'produccion', label: 'Producción', paginas: [
     { permiso: 'compra_materia_prima' }, { permiso: 'compra_mp_gerencia' }, { permiso: 'recepcion' }, { permiso: 'inventario_fresco' },

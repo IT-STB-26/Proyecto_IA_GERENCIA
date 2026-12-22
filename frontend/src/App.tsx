@@ -217,7 +217,7 @@ export default function App() {
         ) : view === 'prestamos' ? (
           <PrestamosPage />
         ) : view === 'rankings' ? (
-          <RankingsPage userId={user.id} />
+          <RankingsPage userId={user.id} canShare={tienePermiso(user, 'generar_codigos_rankings')} />
         ) : view === 'reportes-ejecutivos' ? (
           <ExecutiveReportsPage userId={user.id} />
         ) : view === 'resumen-procesos' ? (

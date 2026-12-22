@@ -1,3 +1,4 @@
+import { rankingsSharesManagementRouter, sharedRankingsRouter } from './routes/rankings-sharing.routes';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -59,10 +60,6 @@ app.use(
   }),
 );
 
-// Un calendario manual de hasta 1.000 cuotas supera el límite general.
-app.use('/api/prestamos', express.json({ limit: '256kb', strict: true }));
-app.use(express.json({ limit: '64kb', strict: true }));
-
 // Por IP: solo protección contra abusos. Todas las computadoras de la planta
 // salen con la misma IP pública, así que este límite es alto y compartido.
 const generalLimiter = rateLimit({
@@ -103,6 +100,13 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api', generalLimiter);
+// El parser de la pantalla compartida limita y sanea errores antes del parser general.
+app.use('/api/shared/rankings', sharedRankingsRouter);
+// Un calendario manual de hasta 1.000 cuotas supera el límite general.
+app.use('/api/prestamos', express.json({ limit: '256kb', strict: true }));
+app.use(express.json({ limit: '64kb', strict: true }));
+
+
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/inventory', sessionAuth, userLimiter, changedPasswordAuth, inventoryRoutes);
@@ -110,6 +114,7 @@ app.use('/api/purchase-orders', sessionAuth, userLimiter, changedPasswordAuth, p
 app.use('/api/powerbi', sessionAuth, userLimiter, changedPasswordAuth, requirePermission('power_bi'), powerbiRoutes);
 app.use('/api/rendimientos', sessionAuth, userLimiter, changedPasswordAuth, requirePermission('rendimientos'), rendimientosRoutes);
 app.use('/api/prestamos', sessionAuth, userLimiter, changedPasswordAuth, requirePermission('prestamos'), prestamosRoutes);
+app.use('/api/rankings-shares', sessionAuth, userLimiter, changedPasswordAuth, rankingsSharesManagementRouter);
 app.use('/api/dashboard', sessionAuth, userLimiter, changedPasswordAuth, dashboardRoutes);
 app.use('/api/ai', sessionAuth, userLimiter, changedPasswordAuth, requirePermission('asistente_ia'), aiLimiter, aiRoutes);
 

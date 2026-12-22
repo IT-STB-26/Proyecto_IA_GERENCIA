@@ -21,7 +21,7 @@ export function rankingsQuery(process: RankingProcess) {
     GROUP BY e.ID_EMPLEADO
     HAVING SUM(d.LIBRAS) > 0
   ), Mejores AS (
-    SELECT TOP (20) IdEmpleado, Libras, COUNT(*) OVER() AS TotalEmpleados,
+    SELECT TOP (10) IdEmpleado, Libras, COUNT(*) OVER() AS TotalEmpleados,
       ROW_NUMBER() OVER (ORDER BY Libras DESC, IdEmpleado ASC) AS Posicion
     FROM Totales ORDER BY Libras DESC, IdEmpleado ASC
   )

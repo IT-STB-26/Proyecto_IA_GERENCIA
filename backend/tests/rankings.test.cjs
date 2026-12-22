@@ -5,7 +5,7 @@ const {runStbQuery}=require('../dist/services/stb.service');
 const {closeStbPool}=require('../dist/config/stbDb');
 after(closeStbPool);
 
-for(const process of ['pelado','descabezado'])test(`${process}: top20 agrupa líneas, excluye anulados, resuelve empates y nombres sin duplicar libras`,async()=>{
+for(const process of ['pelado','descabezado'])test(`${process}: top10 agrupa líneas, excluye anulados, resuelve empates y nombres sin duplicar libras`,async()=>{
  const peeled=process==='pelado';
  const header=peeled?'PES_ASIGNACION_LIBRAS_EMPLEADOS':'DES_ASIG_LBRS_EMPLEADOS';
  const detail=peeled?'PES_ASIGNACION_LIBRAS_EMPLEADOS_DET':'DES_ASIG_LBRS_EMPLEADOS_DET';
@@ -25,10 +25,10 @@ for(const process of ['pelado','descabezado'])test(`${process}: top20 agrupa lí
  INSERT @${detail} VALUES(1,26,50,0),(1,2,9999,1),(2,2,9999,0),(3,2,9999,0);
  INSERT @DCP_EmpleadosDeptosFechas VALUES(1,1,'2026-10-01','Anterior'),(2,1,'2026-10-29','Actual'),(3,1,'2026-10-30','Futuro');`;
  const rows=await runStbQuery(fixture+rankingsQuery(process).replace(/dbo\.([A-Za-z_]+)/g,'@$1'),[]);
- assert.equal(rows.length,20);assert.equal(rows[0].TotalEmpleados,25);
+ assert.equal(rows.length,10);assert.equal(rows[0].TotalEmpleados,25);
  assert.equal(rows[0].IdEmpleado,1);assert.equal(rows[0].Libras,150);assert.equal(rows[0].NombreEmpleado,'Actual');
- assert.equal(new Set(rows.map(row=>row.IdEmpleado)).size,20);
- assert.deepEqual(rows.map(row=>row.IdEmpleado),Array.from({length:20},(_,i)=>i+1));
+ assert.equal(new Set(rows.map(row=>row.IdEmpleado)).size,10);
+ assert.deepEqual(rows.map(row=>row.IdEmpleado),Array.from({length:10},(_,i)=>i+1));
  assert.equal(rows[1].Libras,100);assert.equal(rows[1].NombreEmpleado,null);
- assert.deepEqual(rows.map(row=>Number(row.Posicion)),Array.from({length:20},(_,i)=>i+1));
+ assert.deepEqual(rows.map(row=>Number(row.Posicion)),Array.from({length:10},(_,i)=>i+1));
 });

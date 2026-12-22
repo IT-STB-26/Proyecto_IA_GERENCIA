@@ -315,3 +315,8 @@ Configura `ENFERMERIA_API_KEY` únicamente en el `.env` del backend o en las var
 `GET /api/dashboard/enfermeria/dashboard` consulta `https://sso.esfseafood.com/api/enfermeria/dashboard` con Bearer, timeout de 30 segundos y sin redirecciones. Acepta `preset`, `desde`, `hasta`, `departamento` y `genero`; las fechas solo se envían para `custom`. No usa caché de servidor y responde `Cache-Control: no-store, private`. La página mantiene los datos solamente en memoria mientras permanece abierta, sin guardarlos en el almacenamiento del navegador ni en la caché de React Query.
 
 Las tarjetas, porcentajes, orden de series y filas se conservan como los entrega SSO. Los gráficos escalan los valores para su representación; el tooltip de columnas incluye detalle, series y total. Las pruebas de integración y transporte se ejecutan con `cd backend && npm run test:enfermeria`.
+
+
+## Pantalla de Rankings con código
+
+Acceso compartido, permanente y revocable, exclusivo de Rankings. La creación de enlaces requiere administrador. Consulta [publicación y controles de acceso](docs/rankings-sharing-deployment.md) para la migración 22, configuración HTTPS, rutas y encabezados en Render o Docker.

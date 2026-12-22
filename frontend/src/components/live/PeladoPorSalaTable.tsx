@@ -33,7 +33,7 @@ import FilterAltOutlinedIcon from '@mui/icons-material/FilterAltOutlined';
 import { apiClient } from '../../api/client';
 import { useFilters } from '../../context/FiltersContext';
 import type { PeladoLiveQuery } from '../../hooks/useDashboardData';
-import { PeladoSalaRow } from '../../types';
+import { PeladoPorSalaResponse, PeladoSalaRow } from '../../types';
 import PeladoTallaWidget from '../charts/PeladoTallaWidget';
 import { formatPeriodo, formatValue } from '../../utils/format';
 
@@ -115,7 +115,9 @@ function readStoredHours(userId: string): string {
   }
 }
 
-export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: { live: PeladoLiveQuery; userId: string; onMinHoursChange?: (value: number | null) => void }) {
+type RoomActivityQuery = Pick<PeladoLiveQuery, 'isLoading' | 'isError' | 'error' | 'dataUpdatedAt'> & { data?: { salas: PeladoPorSalaResponse } };
+
+export default function PeladoPorSalaTable({ userId, onMinHoursChange, live, compact = false, hideThirtyMinutes = false }: { live: RoomActivityQuery; userId: string; onMinHoursChange?: (value: number | null) => void; compact?: boolean; hideThirtyMinutes?: boolean }) {
   const { filters } = useFilters();
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
   const previousPositions = useRef(new Map<string, number>());
@@ -125,7 +127,7 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
   const reportFilters = vista === 'mes'
     ? { ...filters, fechaInicial: `${reportYear}-01-01`, fechaFinal: `${reportYear}-12-31` }
     : filters;
-  const [minHours, setMinHours] = useState(() => readStoredHours(userId));
+  const [minHours, setMinHours] = useState(() => compact ? '' : readStoredHours(userId));
   const [preferencesUserId, setPreferencesUserId] = useState<string | null>(null);
   const [preferenceError, setPreferenceError] = useState('');
 
@@ -148,6 +150,7 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
   });
 
   useEffect(() => {
+    if (compact) return;
     let active = true;
     setPreferencesUserId(null);
     apiClient.get<{ minHours: number | null }>('/dashboard/pelado-preferencia-horas-sala')
@@ -161,19 +164,20 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
         if (active) setPreferenceError('No se pudo cargar el filtro de horas guardado.');
       });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, compact]);
 
   useEffect(() => {
+    if (compact) return;
     try {
       if (minHours === '') localStorage.removeItem(`${HOURS_STORAGE_KEY}:${userId}`);
       else localStorage.setItem(`${HOURS_STORAGE_KEY}:${userId}`, minHours);
     } catch {
       // El filtro sigue activo durante la sesión.
     }
-  }, [minHours, userId]);
+  }, [minHours, userId, compact]);
 
   useEffect(() => {
-    if (preferencesUserId !== userId || !validHours) return;
+    if (compact || preferencesUserId !== userId || !validHours) return;
     const timeout = window.setTimeout(() => {
       void apiClient.put('/dashboard/pelado-preferencia-horas-sala', {
         minHours: minHours === '' ? null : Number(minHours),
@@ -181,7 +185,7 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
         .catch(() => setPreferenceError('No se pudo guardar el filtro de horas.'));
     }, 300);
     return () => window.clearTimeout(timeout);
-  }, [minHours, preferencesUserId, userId, validHours]);
+  }, [minHours, preferencesUserId, userId, validHours, compact]);
   const salasPelado = (data?.salas ?? []);
   const salas = [...salasPelado]
     .filter((sala) => hoursThreshold === null || sala.horasTrabajadas > hoursThreshold)
@@ -258,8 +262,8 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
   } : null;
 
   return (
-    <Card sx={{ flexShrink: 0, borderRadius: 2 }}>
-      <CardContent sx={{ p: '14px !important' }}>
+    <Card sx={{ flexShrink: 0, borderRadius: 2, ...(compact && { boxShadow:'0 6px 20px rgba(15,36,62,.06)',border:'1px solid #dce5ef',height: '100%', minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column', containerType: 'size', overflow: 'hidden' }) }}>
+      <CardContent sx={{ p: compact ? '8px !important' : '14px !important', ...(compact && { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }) }}>
         <Box
           sx={{
             display: 'flex',
@@ -267,7 +271,8 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
             flexWrap: 'nowrap',
             gap: 1,
             mb: 1.25,
-            overflowX: 'auto',
+            overflowX: compact ? 'hidden' : 'auto',
+            flexShrink: 0,
             whiteSpace: 'nowrap',
             py: 0.25,
           }}
@@ -276,7 +281,7 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
             direction="row"
             alignItems="center"
             spacing={0.75}
-            sx={{ flexShrink: 0 }}
+            sx={{ flexShrink: compact ? 1 : 0, minWidth: 0 }}
           >
             <Box
               sx={{
@@ -291,10 +296,10 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
             >
               <MeetingRoomOutlinedIcon sx={{ fontSize: 16 }} />
             </Box>
-            <Typography variant="subtitle2" fontWeight={800} sx={{ fontSize: 14, lineHeight: 1.2 }}>
+            <Typography variant="subtitle2" fontWeight={800} sx={{ fontSize: compact ? 17 : 14, lineHeight: 1.2, ...(compact && { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>
               Actividad de Pelado por Sala
             </Typography>
-            {vista === 'salas' && data && data.dia !== '' && (
+            {!compact && vista === 'salas' && data && data.dia !== '' && (
               <Typography
                 variant="caption"
                 color="text.secondary"
@@ -306,6 +311,7 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
               </Typography>
             )}
           </Stack>
+          {!compact && <>
           <Box sx={{ height: 24, borderLeft: '1px solid', borderColor: 'divider', ml: 'auto', mr: 0.5, flexShrink: 0 }} />
           <FilterAltOutlinedIcon color="primary" sx={{ fontSize: 18, flexShrink: 0 }} />
           <Typography variant="body2" fontWeight={700} sx={{ flexShrink: 0 }}>Mostrar salas con más de</Typography>
@@ -344,15 +350,17 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
           >
             Por talla · hoy
           </Button>
+          </>}
+          {compact && data && <Typography noWrap variant="caption" color="text.secondary" sx={{ ml: 'auto', fontSize: 10 }}>Hoy · {salas.length} salas · {new Date(dataUpdatedAt).toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' })}</Typography>}
         </Box>
         {!validHours && <Alert severity="warning" sx={{ mb: 1 }}>Ingresa un valor entre 0 y 24 horas.</Alert>}
         {preferenceError && <Alert severity="error" onClose={() => setPreferenceError('')} sx={{ mb: 1 }}>{preferenceError}</Alert>}
 
-        {vista === 'salas' && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+        {!compact && vista === 'salas' && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
           🏁 Carrera de salas · Mayor a menor lbs/hora/persona · Posiciones actualizadas con cada refresco.
         </Typography>}
 
-        {vista === 'salas' && isLoading && <Skeleton variant="rounded" height={240} />}
+        {vista === 'salas' && isLoading && <Skeleton variant="rounded" height={compact ? '100%' : 240} sx={compact ? { flex: 1, minHeight: 0 } : undefined} />}
 
         {vista === 'salas' && isError && (
           <Alert severity="error" sx={{ py: 0.5 }}>
@@ -370,7 +378,7 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
           <Alert severity="info" sx={{ py: 0.5 }}>Ninguna sala supera el límite de horas indicado.</Alert>
         )}
 
-        {vista === 'salas' && !isLoading && !isError && data && salas.length > 0 && <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'block', sm: 'none' }, mb: 0.75 }}>
+        {!compact && vista === 'salas' && !isLoading && !isError && data && salas.length > 0 && <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'block', sm: 'none' }, mb: 0.75 }}>
           Desliza para ver más columnas ↔ · La sala queda fija.
         </Typography>}
         {vista === 'salas' && !isLoading && !isError && data && salas.length > 0 && (
@@ -383,6 +391,7 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
               // empujar el layout de la página.
               overflowX: 'auto',
               WebkitOverflowScrolling: 'touch',
+              ...(compact && { flex: 1, minHeight: 0, overflow: 'hidden' }),
             }}
           >
             <Table size="small" stickyHeader sx={{
@@ -398,11 +407,26 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
               '& tfoot td:first-of-type': { bgcolor: '#f8fafc', whiteSpace: 'normal' },
               '& tbody tr:nth-of-type(even) td:first-of-type': { bgcolor: '#fbfcfe' },
               '& tbody tr:hover td:first-of-type': { bgcolor: '#eef4fb' },
+              ...(compact && {
+                width: '100%', minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column',
+                '& colgroup': { display: 'none' },
+                '& tr': { display: 'grid', gridTemplateColumns: hideThirtyMinutes ? '1.4fr 1fr 1fr 1.15fr .8fr 1.1fr 1fr' : '1.4fr 1fr 1fr 1.15fr .8fr 1fr 1.1fr 1fr', minHeight: 0 },
+                '& th, & td': { px: .75, py: .25, fontSize: 'clamp(12px, 3.8cqh, 15px)', minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-end', overflowWrap: 'anywhere', lineHeight: 1.2 },
+                '& th:first-of-type, & td:first-of-type': { alignItems: 'flex-start', position: 'static', boxShadow: 'none' },
+                '& thead': { display: 'block', flexShrink: 0 },
+                '& thead tr': { minHeight: 44 },
+                '& thead th': { fontSize: 'clamp(11px, 3.3cqh, 13px)' },
+                '& thead th > :nth-of-type(2)': { display: 'none' },
+                '& tbody': { flex: 1, minHeight: 0, display: 'grid', gridTemplateRows: `repeat(${salas.length}, minmax(0, 1fr))` },
+                '& tfoot': { display: 'block', flexShrink: 0 },
+                '& tfoot tr': { minHeight: 30 },
+                '& td .MuiTypography-root, & td .MuiBox-root': { fontSize: 'inherit' },
+              }),
             }}>
               <colgroup>
                 {[{ xs: 108, sm: 220 }, { xs: 78, sm: 130 }, { xs: 82, sm: 130 },
                   { xs: 110, sm: 120 }, { xs: 90, sm: 100 }, { xs: 100, sm: 110 },
-                  { xs: 100, sm: 110 }, { xs: 110, sm: 120 }].map((width, index) => <Box component="col" key={index} sx={{ width }} />)}
+                  { xs: 100, sm: 110 }, { xs: 110, sm: 120 }].filter((_, index) => !hideThirtyMinutes || index !== 5).map((width, index) => <Box component="col" key={index} sx={{ width }} />)}
               </colgroup>
               <TableHead>
                 <TableRow>
@@ -411,7 +435,7 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
                   <HeadCell label={'Lbs / persona\npor día'} unit="Acumulado hoy" />
                   <HeadCell label="Talla más pelada" unit="rango con más lbs hoy" />
                   <HeadCell label={'Personas\nactivas'} unit="Pelando hoy" />
-                  <HeadCell label="Libras 30 min" unit="lbs · en vivo" />
+                  {!hideThirtyMinutes && <HeadCell label="Libras 30 min" unit="lbs · en vivo" />}
                   <HeadCell label="Libras hoy" unit="lbs · acumulado" />
                   <HeadCell label="Horas trabajadas" unit="h · primer a último registro" />
                 </TableRow>
@@ -420,7 +444,7 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
                 {salas.map((sala, index) => (
                   <TableRow key={sala.sala} ref={(row: HTMLTableRowElement | null) => { if (row) rowRefs.current.set(sala.sala, row); else rowRefs.current.delete(sala.sala); }} sx={ROW_SX}>
                     <TableCell sx={{ py: 0.9, borderColor: '#eef2f7' }}>
-                      <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={{ xs: 0.25, sm: 1 }}>
+                      <Stack direction={compact ? 'row' : { xs: 'column', sm: 'row' }} alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={{ xs: 0.25, sm: 1 }}>
                         <Box
                           sx={{
                             width: { xs: 22, sm: 24 },
@@ -436,11 +460,11 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
                         >
                           {index + 1}°
                         </Box>
-                        <Box sx={{ minWidth: 0, width: { xs: 96, sm: 132 } }}>
+                        <Box sx={{ minWidth: 0, width: compact ? 'auto' : { xs: 96, sm: 132 } }}>
                           <Typography sx={{ fontSize: { xs: 11, sm: 12.5 }, fontWeight: 700, color: '#0f172a' }}>
                             {sala.sala}{index === 0 && maxRendimiento > 0 ? ' 🏆' : ''}
                           </Typography>
-                          <Box sx={{ position: 'relative', height: 26, width: '100%', borderBottom: '2px dashed #cbd5e1' }}>
+                          <Box sx={{ display: compact ? 'none' : 'block', position: 'relative', height: 26, width: '100%', borderBottom: '2px dashed #cbd5e1' }}>
                             <Box sx={{ position: 'absolute', left: `calc((100% - 40px) * ${maxRendimiento > 0 ? rendimiento(sala) / maxRendimiento : 0})`, transition: 'left 700ms ease', '@media (prefers-reduced-motion: reduce)': { transition: 'none' } }}>
                               <RaceCar color={CAR_COLORS[salaNum(sala.sala) % CAR_COLORS.length]} />
                             </Box>
@@ -485,9 +509,9 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
                         </Box>
                       )}
                     </TableCell>
-                  <TableCell align="right" sx={BODY_NUM_SX}>
+                  {!hideThirtyMinutes && <TableCell align="right" sx={BODY_NUM_SX}>
                       {formatValue(sala.librasUltimos30Min)}
-                    </TableCell>
+                    </TableCell>}
                   <TableCell align="right" sx={BODY_NUM_SX}>
                       <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 0.5 }}>
                         <span>{formatValue(sala.librasPeladasHoy, 'decimal')}</span>
@@ -520,7 +544,7 @@ export default function PeladoPorSalaTable({ userId, onMinHoursChange, live }: {
                   <TableCell align="right" sx={FOOT_CELL_SX}>{totales.personasActivas > 0 ? formatValue(totales.librasPeladasHoy / totales.personasActivas, 'decimal') : '—'}</TableCell>
                   <TableCell align="right" sx={FOOT_CELL_SX}>{tallaMasPelada || '—'}</TableCell>
                   <TableCell align="right" sx={FOOT_CELL_SX}>{formatValue(totales.personasActivas)}</TableCell>
-                  <TableCell align="right" sx={FOOT_CELL_SX}>{formatValue(totales.librasUltimos30Min)}</TableCell>
+                  {!hideThirtyMinutes && <TableCell align="right" sx={FOOT_CELL_SX}>{formatValue(totales.librasUltimos30Min)}</TableCell>}
                   <TableCell align="right" sx={FOOT_CELL_SX}>{formatValue(totales.librasPeladasHoy, 'decimal')}</TableCell>
                   <TableCell align="right" sx={FOOT_CELL_SX}>{formatValue(data?.horasTranscurridas ?? 0, 'decimal')}</TableCell>
                 </TableRow>

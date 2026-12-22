@@ -61,13 +61,14 @@ router.get('/reportes-ejecutivos/detalle', requirePermission('reportes_ejecutivo
   const scope = executiveDetailScope(req.query);
   res.json(await getExecutiveDetail(fechaInicial, fechaFinal, scope, req.query.refresh === 'true'));
 }));
+router.get('/rankings/pelado/salas', requirePermission('rankings'), asyncHandler(controller.getPeladoPorSala));
 router.get('/rankings/:process', requirePermission('rankings'), asyncHandler(async (req, res) => {
   const process = req.params.process;
   if (!['pelado', 'descabezado'].includes(process)) {
     res.status(400).json({ error: 'Proceso no válido.' }); return;
   }
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  res.json(await withTtlCache(`rankings:today-v2:${process}:${today}`, 5 * 60_000,
+  res.json(await withTtlCache(`rankings:today-v3-top10:${process}:${today}`, 5 * 60_000,
     () => getEmployeeRankings(process as 'pelado' | 'descabezado', today, today), req.query.refresh === 'true'));
 }));
 router.get('/resumen-procesos', requirePermission('resumen_procesos'), asyncHandler(async (req, res) => {

@@ -27,6 +27,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3002
+      RANKINGS_SHARE_ORIGIN: ${RANKINGS_SHARE_ORIGIN:-https://gerencia.esfseafood.com}
       # En backend/.env se usa localhost para desarrollo. Desde un contenedor
       # el SQL Server publicado por Docker se alcanza mediante el host.
       DB_SERVER: ${DOCKER_DB_SERVER:-host.docker.internal}

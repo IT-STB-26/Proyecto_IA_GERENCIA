@@ -33,6 +33,7 @@ export const PERMISOS = [
   'reportes_ejecutivos',
   'personal',
   'rankings',
+  'generar_codigos_rankings',
   'power_bi',
   'usuarios',
   'asistente_ia',
