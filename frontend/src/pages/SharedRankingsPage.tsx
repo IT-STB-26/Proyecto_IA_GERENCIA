@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'react';
 import axios, { isAxiosError } from 'axios';
-import { Alert, Box, Button, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material';
-import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
-import { RankingsBoard, Ranking, RankingRoomActivity } from './RankingsPage';
-import { ReadOnlyFiltersProvider } from '../context/FiltersContext';
+import type { Ranking } from './RankingsPage';
+import RankingsTvBoard, { type TvRoom } from '../components/reports/RankingsTvBoard';
 import { apiClient } from '../api/client';
-import type { PeladoPorSalaResponse, PeladoSalaRow } from '../types';
+import type { PeladoPorSalaResponse } from '../types';
 
 const api=axios.create({baseURL:`${String(apiClient.defaults.baseURL ?? '/api').replace(/\/$/,'')}/shared/rankings`,withCredentials:true,timeout:60_000});
 const SLUG=/^[A-HJ-NP-Z2-9]{6}$/;
 // Mayúsculas y guion automático: K7MP3XQ9 → K7MP-3XQ9 (el servidor acepta ambos).
 const formatCode=(raw:string)=>{const c=raw.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);return c.length>4?`${c.slice(0,4)}-${c.slice(4)}`:c;};
-type PublicRoom=Pick<PeladoSalaRow,'sala'|'tallaMasPelada'|'tallasHoy'|'personasActivas'|'librasPeladasHoy'|'librasPorHora'|'horasTrabajadas'>;
+type PublicRoom=TvRoom;
 interface Snapshot {pelado:Ranking;descabezado:Ranking;rooms:Pick<PeladoPorSalaResponse,'dia'|'actualizado'|'horasTranscurridas'>&{salas:PublicRoom[]}}
 
 export default function SharedRankingsPage() {
@@ -42,33 +41,38 @@ export default function SharedRankingsPage() {
     catch {setError('No se pudo bloquear la pantalla. Intenta de nuevo.');}
     finally {setBusy(false);}
   };
-  if(!secure||!SLUG.test(id))return <Stack sx={{height:'100dvh',p:3}} alignItems="center" justifyContent="center"><Alert severity="error">{!secure?'Abre este enlace mediante HTTPS.':'El enlace de esta pantalla no es válido.'}</Alert></Stack>;
-  if(locked||unauthorized)return <Box sx={{minHeight:'100dvh',display:'grid',placeItems:'center',p:2,background:'linear-gradient(135deg,#102f4f,#277f8d)'}}>
-    <Paper component="form" onSubmit={e=>{e.preventDefault();void enter();}} elevation={12} sx={{p:{xs:3,sm:4},borderRadius:4,width:'100%',maxWidth:440}}>
-      <Stack spacing={2.5}>
-        <Box><LockOutlinedIcon color="primary" sx={{fontSize:36,mb:1}}/><Typography variant="h5" fontWeight={800}>Rankings de producción</Typography><Typography color="text.secondary" sx={{mt:1}}>Introduce el código para autorizar este navegador.</Typography></Box>
-        {error&&<Alert severity="error">{error}</Alert>}
-        <TextField autoFocus fullWidth label="Código de acceso" placeholder="XXXX-XXXX" value={code} onChange={e=>setCode(formatCode(e.target.value))}
-          inputProps={{maxLength:9,autoComplete:'off',autoCapitalize:'characters',spellCheck:false,style:{fontFamily:'monospace',fontSize:28,letterSpacing:4,textAlign:'center'}}} />
-        <Button type="submit" size="large" variant="contained" disabled={busy||code.replace('-','').length!==8}>{busy?'Verificando…':'Abrir pantalla'}</Button>
-        <Typography variant="caption" color="text.secondary">El enlace no vence automáticamente. El acceso se recuerda en este navegador mientras conserve sus cookies y el administrador lo mantenga autorizado.</Typography>
+  const dark={minHeight:'100dvh',display:'grid',placeItems:'center',p:2,color:'#0f2440',
+    background:'radial-gradient(900px 600px at 85% 10%, rgba(56,189,248,.35), transparent 60%), linear-gradient(135deg,#0c2b52 0%,#164a8b 55%,#1e63b5 100%)'};
+  if(!secure||!SLUG.test(id))return <Box sx={dark}><Alert severity="error" sx={{fontSize:20}}>{!secure?'Abre este enlace mediante HTTPS.':'El enlace de esta pantalla no es válido.'}</Alert></Box>;
+  if(locked||unauthorized)return <Box sx={dark}>
+    <Box component="form" onSubmit={e=>{e.preventDefault();void enter();}} sx={{width:'100%',maxWidth:620,p:{xs:3,sm:6},borderRadius:5,
+      bgcolor:'#fff',boxShadow:'0 30px 80px rgba(4,20,45,.45)'}}>
+      <Stack spacing={3.5} alignItems="center" textAlign="center">
+        <Box component="img" src="/images/logo-esf.png" alt="" sx={{height:84}}/>
+        <Box>
+          <Typography sx={{fontSize:{xs:30,sm:42},fontWeight:900,letterSpacing:'-.02em',lineHeight:1.1}}>Rankings de producción</Typography>
+          <Typography sx={{mt:1.5,fontSize:{xs:17,sm:22},color:'#64748b'}}>Escribe el código para activar esta pantalla</Typography>
+        </Box>
+        {error&&<Alert severity="error" sx={{width:'100%',fontSize:18,textAlign:'left'}}>{error}</Alert>}
+        <Box component="input" autoFocus aria-label="Código de acceso" placeholder="XXXX-XXXX" value={code} maxLength={9} autoComplete="off" autoCapitalize="characters" spellCheck={false}
+          onChange={(e:React.ChangeEvent<HTMLInputElement>)=>setCode(formatCode(e.target.value))}
+          sx={{width:'100%',boxSizing:'border-box',textAlign:'center',fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',fontSize:{xs:40,sm:60},fontWeight:800,letterSpacing:'.12em',
+            color:'#0c2b52',bgcolor:'#f1f5fa',border:'2px solid #d5dfeb',borderRadius:3,py:2,outline:'none',
+            '&::placeholder':{color:'#c3cedb'},'&:focus':{borderColor:'#1e63b5',bgcolor:'#fff',boxShadow:'0 0 0 5px rgba(30,99,181,.15)'}}} />
+        <Button type="submit" fullWidth variant="contained" disabled={busy||code.replace('-','').length!==8}
+          sx={{py:2,fontSize:{xs:20,sm:26},fontWeight:900,borderRadius:3,textTransform:'none',background:'linear-gradient(90deg,#164a8b,#1e63b5)',boxShadow:'0 10px 24px rgba(22,74,139,.3)',
+            '&.Mui-disabled':{background:'#e2e8f0',color:'#94a3b8',boxShadow:'none'}}}>{busy?'Verificando…':'Activar pantalla'}</Button>
+        <Typography sx={{fontSize:{xs:14,sm:16},color:'#94a3b8'}}>Solo se pide una vez. Esta pantalla quedará recordada.</Typography>
       </Stack>
-    </Paper>
+    </Box>
   </Box>;
-  if(!query.data)return <Stack sx={{height:'100dvh',p:3}} alignItems="center" justifyContent="center" spacing={2}>
-    {query.isError?<><Alert severity="error">No se pudo cargar esta pantalla.</Alert><Button onClick={()=>void query.refetch()}>Reintentar</Button></>:<CircularProgress/>}
-  </Stack>;
+  if(!query.data)return <Box sx={dark}>
+    {query.isError?<Stack spacing={2} alignItems="center"><Alert severity="error" sx={{fontSize:20}}>No se pudo cargar esta pantalla.</Alert><Button variant="contained" size="large" onClick={()=>void query.refetch()}>Reintentar</Button></Stack>:<CircularProgress size={64} sx={{color:'#fff'}}/>}
+  </Box>;
   const data=query.data;
-  const rooms:PeladoPorSalaResponse={...data.rooms,detalleTallas:[],salas:data.rooms.salas.map(room=>({...room,librasUltimos30Min:0,pagoAcumuladoHoy:0,empleadosRegistrandoHoy:0}))};
-  const roomActivity:RankingRoomActivity={data:{salas:rooms},isLoading:false,isError:false,error:null,dataUpdatedAt:query.dataUpdatedAt};
-  const queries=[data.pelado,data.descabezado].map(ranking=>({data:ranking,isLoading:false,isError:false,isFetching:query.isFetching,refetch:()=>query.refetch()}));
-  return <ReadOnlyFiltersProvider><Stack sx={{height:'100dvh',minHeight:0,p:{xs:1,md:2},bgcolor:'#edf3f8'}} spacing={1}>
-    <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
-      <Typography fontWeight={800} color="primary.main" sx={{fontSize:{xs:16,md:22}}}>Producción · Rankings</Typography>
-      <Stack direction="row" spacing={1} alignItems="center"><Typography variant="caption" color="text.secondary">Solo lectura</Typography><Button size="small" disabled={busy} onClick={()=>void lock()}>Bloquear pantalla</Button></Stack>
-    </Stack>
-    {error&&<Alert severity="error">{error}</Alert>}
-    {query.isError&&!unauthorized&&<Alert severity="warning">No se pudo actualizar. Se muestra la última lectura disponible.</Alert>}
-    <Box sx={{flex:1,minHeight:0}}><RankingsBoard userId="shared-rankings" showCharts={false} queries={queries} roomActivity={roomActivity}/></Box>
-  </Stack></ReadOnlyFiltersProvider>;
+  return <>
+    {error&&<Alert severity="error" sx={{position:'fixed',top:16,left:'50%',transform:'translateX(-50%)',zIndex:10,fontSize:18}}>{error}</Alert>}
+    <RankingsTvBoard pelado={data.pelado} descabezado={data.descabezado} rooms={data.rooms.salas} updatedAt={query.dataUpdatedAt}
+      stale={query.isError&&!unauthorized} onLock={()=>void lock()} lockDisabled={busy}/>
+  </>;
 }
