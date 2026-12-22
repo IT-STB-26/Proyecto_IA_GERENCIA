@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { mergeRingPendingItems, type RingPendingItem } from '../utils/executiveRingPending';
+import ExecutiveRingQuantity from '../components/reports/ExecutiveRingQuantity';
 import ColumnValueFilter from '../components/reports/ColumnValueFilter';
 import ExecutiveReportDetailDialog, { ExecutiveDetailSelection } from '../components/reports/ExecutiveReportDetailDialog';
 import { Alert, Box, Button, Chip, LinearProgress, Paper, Skeleton, Stack, Tab, Tabs, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
@@ -21,17 +23,20 @@ type DimensionKey = 'proceso' | 'cliente' | 'tipoCliente';
 /** Valores ocultos por columna, por pestaña. */
 type ColumnFilters = Record<View, Partial<Record<DimensionKey, string[]>>>;
 interface Row {
+  arosPendientes?: RingPendingItem[];
   proceso?: string;
   tipoCliente?: string;
   cliente?: string;
   librasTotales: number;
+  cantidadAros: number;
+  arosSinConversionLb: number;
   reempaque: number;
   reproceso: number;
   librasFinales: number;
 }
 interface Report { fechaInicial: string; fechaFinal: string; updatedAt: string; rows: Record<View, Row[]>; totals: Row }
 const metrics = [
-  ['librasTotales', 'Libras totales'], ['reempaque', 'Reempaque'], ['reproceso', 'Reproceso'], ['librasFinales', 'Libras finales'],
+  ['librasTotales', 'Libras totales'], ['cantidadAros', 'Cantidad de aros'], ['reempaque', 'Reempaque'], ['reproceso', 'Reproceso'], ['librasFinales', 'Libras finales'],
 ] as const;
 const dateLabel = (value: string) => isValidIsoDate(value) ? formatPeriodo(value).replace(/-/g, ' ') : '—';
 const updatedLabel = (value: string) => {
@@ -40,7 +45,7 @@ const updatedLabel = (value: string) => {
   return `${dateLabel(day)} ${date.toLocaleTimeString('es-HN', { timeZone: 'America/Tegucigalpa' })}`;
 };
 const cellValue = (row: Row, key: DimensionKey) => row[key] || '—';
-const number = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const number = (value: number, digits = 2) => value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export default function ExecutiveReportsPage({ userId }: { userId: string }) {
   const [selection, setSelection] = useState<ExecutiveDetailSelection | null>(null);
@@ -52,7 +57,7 @@ export default function ExecutiveReportsPage({ userId }: { userId: string }) {
   const [refreshError, setRefreshError] = useState('');
   const dateError = getDateFilterError(filters);
   const params = { fechaInicial: filters.fechaInicial, fechaFinal: filters.fechaFinal };
-  const queryKey = ['reportes-ejecutivos', userId, params];
+  const queryKey = ['reportes-ejecutivos-v4-aros-pendientes-items', userId, params];
   const query = useQuery({
     queryKey,
     queryFn: async () => (await apiClient.get<Report>('/dashboard/reportes-ejecutivos', { params })).data,
@@ -90,7 +95,8 @@ export default function ExecutiveReportsPage({ userId }: { userId: string }) {
   const rows = allRows.filter(row => passes(row));
   const filtered = rows.length !== allRows.length;
   // Con filtros activos el total es la suma de las filas visibles (redondeo a 4 decimales para evitar ruido de punto flotante).
-  const totals = filtered ? Object.fromEntries(metrics.map(([key]) => [key, rows.reduce((sum, row) => sum + Math.round(row[key] * 10_000), 0) / 10_000])) as Record<typeof metrics[number][0], number> : data?.totals;
+  const totalKeys = [...metrics.map(([key]) => key), 'arosSinConversionLb'] as const;
+  const totals = filtered ? { ...Object.fromEntries(totalKeys.map(key => [key, rows.reduce((sum, row) => sum + Math.round(row[key] * 10_000), 0) / 10_000])) as Record<typeof totalKeys[number], number>, arosPendientes: mergeRingPendingItems(rows) } : data?.totals;
   // Opciones de cada columna: valores de las filas que pasan los filtros de las demás columnas.
   const optionsFor = (key: DimensionKey) => Array.from(new Set(allRows.filter(row => passes(row, key)).map(row => cellValue(row, key)))).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
   const setHidden = (key: DimensionKey, hidden: string[]) => setColumnFilters(current => ({ ...current, [view]: { ...current[view], [key]: hidden } }));
@@ -128,7 +134,7 @@ export default function ExecutiveReportsPage({ userId }: { userId: string }) {
         </Tabs>
       </Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1} sx={{ px: { xs: 2, sm: 2.5 }, py: 2 }}>
-        <Box><Typography fontWeight={800} sx={{ fontSize: { xs: 14, sm: 16 } }}>{viewTitle}</Typography><Typography variant="caption" color="text.secondary">Haz clic en una fila para ver su detalle · valores en libras</Typography></Box>
+        <Box><Typography fontWeight={800} sx={{ fontSize: { xs: 14, sm: 16 } }}>{viewTitle}</Typography><Typography variant="caption" color="text.secondary">Haz clic en una fila para ver su detalle · pesos en libras y aros en unidades</Typography></Box>
         {data && !dateError && anyFilter && <Button size="small" onClick={() => setColumnFilters(current => ({ ...current, [view]: {} }))} sx={{ ml: 'auto', flexShrink: 0 }}>Quitar filtros</Button>}
         {data && !dateError && <Chip size="small" label={filtered ? `${rows.length} de ${allRows.length} registros` : `${rows.length} ${rows.length === 1 ? 'registro' : 'registros'}`} sx={{ bgcolor: '#f1f5f9', color: '#64748b', fontSize: 11, fontWeight: 600, flexShrink: 0 }} />}
       </Stack>
@@ -146,18 +152,18 @@ export default function ExecutiveReportsPage({ userId }: { userId: string }) {
           {!dateError && data && rows.map((row, index) => <TableRow key={index} hover tabIndex={0} aria-label={`Ver detalle de ${view === 'clientes' ? row.cliente : [row.proceso, view === 'proceso-cliente' ? row.tipoCliente : null].filter(Boolean).join(' · ')}`} onClick={() => openDetail(row)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openDetail(row); } }} sx={{ cursor: 'pointer', '&:focus-visible': { outline: '2px solid #164a8b', outlineOffset: -2 }, bgcolor: index % 2 ? '#fafcfe' : '#fff', '&:hover': { bgcolor: '#f0f6fc !important' } }}>
             <TableCell sx={{ whiteSpace: 'nowrap', color: 'text.secondary', fontSize: '11px !important' }}>{dateLabel(data.fechaInicial)}</TableCell><TableCell sx={{ whiteSpace: 'nowrap', color: 'text.secondary', fontSize: '11px !important' }}>{dateLabel(data.fechaFinal)}</TableCell>
             {dimensions.map(column => <TableCell key={column.key} sx={{ fontWeight: column.key === 'tipoCliente' ? 500 : 700 }}>{column.key === 'tipoCliente' ? <Box component="span" sx={{ display: 'inline-block', px: 1, py: .4, borderRadius: 1, fontSize: 10, fontWeight: 700, bgcolor: row.tipoCliente === 'PROGRAMA' ? '#edf3fc' : row.tipoCliente === 'TERCERO' ? '#fff5e5' : '#f1eef8', color: row.tipoCliente === 'PROGRAMA' ? '#315f9b' : row.tipoCliente === 'TERCERO' ? '#9d6c20' : '#74608e', whiteSpace: 'normal', maxWidth: 240 }}>{cellValue(row, column.key)}</Box> : cellValue(row, column.key)}</TableCell>)}
-            {metrics.map(([key]) => <TableCell key={key} align="right" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: key === 'librasFinales' ? 800 : 600, color: key === 'librasFinales' ? '#0f766e' : row[key] === 0 ? '#94a3b8' : 'text.primary', bgcolor: key === 'librasFinales' ? 'rgba(15,118,110,.035)' : undefined }}>{number(row[key])}</TableCell>)}
+            {metrics.map(([key]) => <TableCell key={key} align="right" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: key === 'librasFinales' ? 800 : 600, color: key === 'librasFinales' ? '#0f766e' : row[key] === 0 ? '#94a3b8' : 'text.primary', bgcolor: key === 'librasFinales' ? 'rgba(15,118,110,.035)' : undefined }}>{key === 'cantidadAros' ? <ExecutiveRingQuantity value={row.cantidadAros} pendingLb={row.arosSinConversionLb} pendingItems={row.arosPendientes} /> : number(row[key])}</TableCell>)}
           </TableRow>)}
           {!dateError && data && allRows.length > 0 && rows.length === 0 && <TableRow><TableCell colSpan={2 + dimensions.length + metrics.length} align="center" sx={{ py: '4rem !important' }}><Typography fontWeight={700} variant="body2">No hay registros para los filtros seleccionados.</Typography><Button size="small" sx={{ mt: 1 }} onClick={() => setColumnFilters(current => ({ ...current, [view]: {} }))}>Quitar filtros</Button></TableCell></TableRow>}
           {!dateError && data && allRows.length === 0 && <TableRow><TableCell colSpan={2 + dimensions.length + metrics.length} align="center" sx={{ py: '5rem !important' }}><Inventory2OutlinedIcon sx={{ fontSize: 36, color: '#b3c3d7', mb: 1 }} /><Typography fontWeight={700} variant="body2">Sin producción en este período</Typography><Typography variant="caption" color="text.secondary">Selecciona otras fechas en los filtros para consultar más registros.</Typography></TableCell></TableRow>}
           {!dateError && data && rows.length > 0 && <TableRow sx={{ position: 'sticky', bottom: 0, zIndex: 1, '& td': { bgcolor: '#eaf0f8', fontWeight: 800, borderTop: '2px solid #d4dfed', py: 2 } }}>
             <TableCell colSpan={2 + dimensions.length}><Typography sx={{ fontSize: 12, fontWeight: 800, color: '#164a8b' }}>{filtered ? 'TOTAL FILTRADO' : 'TOTAL DEL PERÍODO'}</Typography></TableCell>
-            {metrics.map(([key]) => <TableCell key={key} align="right" sx={{ fontVariantNumeric: 'tabular-nums', color: key === 'librasFinales' ? '#0f766e' : '#164a8b' }}>{number(totals?.[key] ?? 0)}</TableCell>)}
+            {metrics.map(([key]) => <TableCell key={key} align="right" sx={{ fontVariantNumeric: 'tabular-nums', color: key === 'librasFinales' ? '#0f766e' : '#164a8b' }}>{key === 'cantidadAros' ? <ExecutiveRingQuantity value={totals?.cantidadAros ?? 0} pendingLb={totals?.arosSinConversionLb} pendingItems={totals?.arosPendientes} /> : number(totals?.[key] ?? 0)}</TableCell>)}
           </TableRow>}
         </TableBody>
       </Table></TableContainer>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" gap={1} sx={{ px: { xs: 2, sm: 2.5 }, py: 1.5, bgcolor: '#fafcfe', borderTop: 1, borderColor: 'divider' }}>
-        <Typography sx={{ fontSize: 10.5, color: 'text.secondary' }}>Totales calculados antes de redondear a dos decimales.</Typography>
+        <Typography sx={{ fontSize: 10.5, color: 'text.secondary' }}>Cantidad de aros calculada según la presentación de cada ítem, con la configuración de anillos por máster de Exportaciones.</Typography>
         {data && !dateError && <Stack direction="row" alignItems="center" spacing={.5}><ScheduleOutlinedIcon sx={{ fontSize: 13, color: 'text.secondary' }} /><Typography sx={{ fontSize: 10.5, color: 'text.secondary' }}>Actualizado: {updatedLabel(data.updatedAt)}</Typography></Stack>}
       </Stack>
     </Paper>

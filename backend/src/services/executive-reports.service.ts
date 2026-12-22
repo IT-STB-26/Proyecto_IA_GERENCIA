@@ -1,13 +1,18 @@
 import sql from 'mssql';
+import { ITEM_RING_COUNTS_CTE } from './item-rings.queries';
 import { ApiError } from '../middleware/errorHandler';
 import { runQuery } from './sql.service';
 import { reportCacheTtl, withTtlCache } from '../utils/ttlCache';
 
+export interface RingPendingItem { codigoItem: string; item: string; libras: number }
 export interface ExecutiveReportRow {
+  arosPendientes?: RingPendingItem[];
   proceso?: string;
   tipoCliente?: string;
   cliente?: string;
   librasTotales: number;
+  cantidadAros: number;
+  arosSinConversionLb: number;
   reempaque: number;
   reproceso: number;
   librasFinales: number;
@@ -30,20 +35,40 @@ const EXECUTIVE_SOURCE_FROM = `
 FROM dbo.AV_Produccion_Diaria_2020 a
 INNER JOIN dbo.Empresas e ON e.IDEmpresa = a.fkEmpresa
 INNER JOIN dbo.ClientesProduccion cp ON cp.IDCliente = e.fkClienteProduccion
+LEFT JOIN ItemAnillos ia ON ia.fkItem = a.IdItem
+LEFT JOIN dbo.AV_Items item ON item.IdItem = a.IdItem
 CROSS APPLY (VALUES (CAST(ISNULL(CASE WHEN a.fkTipo = 4
   THEN a.LibrasRegistro ELSE a.PesoLibras END, 0) AS decimal(28, 4)))) w(libras)
+CROSS APPLY (VALUES (CASE WHEN UPPER(LTRIM(RTRIM(a.NombreTipoProceso))) = 'AROS'
+  AND ia.AnillosPorMaster > 0 AND item.PesoLibras > 0 AND item.PacketsQty > 0
+  THEN 1 ELSE 0 END)) conversion(valida)
+CROSS APPLY (VALUES (
+  CASE WHEN conversion.valida = 1 THEN
+    CAST(w.libras / NULLIF(CAST(item.PesoLibras * item.PacketsQty AS decimal(28,4)), 0)
+      * ia.AnillosPorMaster AS decimal(28,8)) ELSE 0 END,
+  CASE WHEN UPPER(LTRIM(RTRIM(a.NombreTipoProceso))) = 'AROS' AND conversion.valida = 0
+    THEN w.libras ELSE 0 END
+)) aros(cantidad, sinConversionLb)
 WHERE a.DiaProduccion2024 >= @Fecha_Inicial
   AND a.DiaProduccion2024 < DATEADD(day, 1, @Fecha_Final)
   AND cp.VaEjecutivo = 1
   AND a.ProcesadaPlanta = 1
 `;
 
+const PENDING_ITEM_CODE_SQL = "CASE WHEN aros.sinConversionLb <> 0 THEN COALESCE(NULLIF(LTRIM(RTRIM(item.CodigoItem)), ''), CONVERT(varchar(30), a.IdItem), 'Sin código') ELSE '' END";
+const PENDING_ITEM_NAME_SQL = "CASE WHEN aros.sinConversionLb <> 0 THEN COALESCE(NULLIF(LTRIM(RTRIM(item.Item)), ''), 'Sin descripción') ELSE '' END";
+
 export const EXECUTIVE_REPORTS_QUERY = `
+WITH ${ITEM_RING_COUNTS_CTE}
 SELECT
   COALESCE(NULLIF(LTRIM(RTRIM(a.NombreTipoProceso)), ''), 'Sin proceso') AS proceso,
   COALESCE(NULLIF(LTRIM(RTRIM(a.ClienteTipoTexto)), ''), 'Sin tipo de cliente') AS tipoCliente,
   COALESCE(NULLIF(LTRIM(RTRIM(a.NombreGrupo)), ''), 'Sin cliente') AS cliente,
   SUM(w.libras) AS librasTotales,
+  SUM(aros.cantidad) AS cantidadAros,
+  SUM(aros.sinConversionLb) AS arosSinConversionLb,
+  ${PENDING_ITEM_CODE_SQL} AS aroPendienteCodigo,
+  ${PENDING_ITEM_NAME_SQL} AS aroPendienteDescripcion,
   SUM(CASE WHEN a.fkTipo = 2 THEN w.libras ELSE 0 END) AS reempaque,
   SUM(CASE WHEN a.fkTipo = 1 THEN w.libras ELSE 0 END) AS reproceso,
   SUM(CASE WHEN a.fkTipo IN (1, 2) THEN 0 ELSE w.libras END) AS librasFinales,
@@ -52,7 +77,8 @@ ${EXECUTIVE_SOURCE_FROM}
 GROUP BY
   COALESCE(NULLIF(LTRIM(RTRIM(a.NombreTipoProceso)), ''), 'Sin proceso'),
   COALESCE(NULLIF(LTRIM(RTRIM(a.ClienteTipoTexto)), ''), 'Sin tipo de cliente'),
-  COALESCE(NULLIF(LTRIM(RTRIM(a.NombreGrupo)), ''), 'Sin cliente')
+  COALESCE(NULLIF(LTRIM(RTRIM(a.NombreGrupo)), ''), 'Sin cliente'),
+  ${PENDING_ITEM_CODE_SQL}, ${PENDING_ITEM_NAME_SQL}
 `;
 
 export function executiveReportDates(initial: unknown, final: unknown, today: string) {
@@ -69,8 +95,23 @@ export function executiveReportDates(initial: unknown, final: unknown, today: st
   return { fechaInicial, fechaFinal };
 }
 
-const metrics = ['librasTotales', 'reempaque', 'reproceso', 'librasFinales', 'maquila'] as const;
-const emptyRow = (): ExecutiveReportRow => ({ librasTotales: 0, reempaque: 0, reproceso: 0, librasFinales: 0, maquila: 0 });
+const metrics = ['librasTotales', 'cantidadAros', 'arosSinConversionLb', 'reempaque', 'reproceso', 'librasFinales', 'maquila'] as const;
+const emptyRow = (): ExecutiveReportRow => ({ arosPendientes: [], librasTotales: 0, cantidadAros: 0, arosSinConversionLb: 0, reempaque: 0, reproceso: 0, librasFinales: 0, maquila: 0 });
+
+function pendingItemsFromRow(row: Record<string, unknown>): RingPendingItem[] {
+  const libras = Number(row.arosSinConversionLb);
+  return libras !== 0 && Number.isFinite(libras) ? [{ codigoItem: String(row.aroPendienteCodigo ?? 'Sin código'), item: String(row.aroPendienteDescripcion ?? 'Sin descripción'), libras }] : [];
+}
+
+function mergePendingItems(items: RingPendingItem[]): RingPendingItem[] {
+  const grouped = new Map<string, RingPendingItem>();
+  for (const item of items) {
+    const key = JSON.stringify([item.codigoItem, item.item]);
+    const previous = grouped.get(key);
+    grouped.set(key, { ...item, libras: (previous?.libras ?? 0) + Math.round(item.libras * 10_000) });
+  }
+  return [...grouped.values()].map(item => ({ ...item, libras: item.libras / 10_000 }));
+}
 
 /** Accumulate at source precision; round only for display, never per serial. */
 function groupRows(source: ExecutiveReportRow[], dimensions: ('proceso' | 'tipoCliente' | 'cliente')[]): ExecutiveReportRow[] {
@@ -84,6 +125,7 @@ function groupRows(source: ExecutiveReportRow[], dimensions: ('proceso' | 'tipoC
       groups.set(key, target);
     }
     for (const metric of metrics) target[metric] += Math.round(row[metric] * 10_000);
+    target.arosPendientes = mergePendingItems([...(target.arosPendientes ?? []), ...(row.arosPendientes ?? [])]);
   }
   return [...groups.values()].map(row => {
     for (const metric of metrics) row[metric] /= 10_000;
@@ -117,14 +159,14 @@ export function buildExecutiveReport(source: ExecutiveReportRow[], fechaInicial:
 }
 
 export async function getExecutiveReports(fechaInicial: string, fechaFinal: string, refresh = false): Promise<ExecutiveReport> {
-  return withTtlCache(JSON.stringify(['reportes-ejecutivos:v1', { fechaInicial, fechaFinal }]), reportCacheTtl(fechaFinal, fechaInicial), async () => {
+  return withTtlCache(JSON.stringify(['reportes-ejecutivos:v4:aros-pendientes-items', { fechaInicial, fechaFinal }]), reportCacheTtl(fechaFinal, fechaInicial), async () => {
     const raw = await runQuery(EXECUTIVE_REPORTS_QUERY, [
       { name: 'Fecha_Inicial', type: sql.Date, value: fechaInicial },
       { name: 'Fecha_Final', type: sql.Date, value: fechaFinal },
     ]);
     const source = raw.map(row => {
       const item: ExecutiveReportRow = {
-        proceso: String(row.proceso), tipoCliente: String(row.tipoCliente), cliente: String(row.cliente), ...emptyRow(),
+        proceso: String(row.proceso), tipoCliente: String(row.tipoCliente), cliente: String(row.cliente), ...emptyRow(), arosPendientes: pendingItemsFromRow(row),
       };
       for (const metric of metrics) {
         const value = Number(row[metric]);
@@ -164,6 +206,7 @@ export function executiveDetailScope(query: Record<string, unknown>): ExecutiveD
 }
 
 export const EXECUTIVE_DETAIL_QUERY = `
+WITH ${ITEM_RING_COUNTS_CTE}
 SELECT
   CONVERT(varchar(10), a.DiaProduccion2024, 23) AS fecha,
   COALESCE(NULLIF(LTRIM(RTRIM(a.OrdenProduccion)), ''), 'Sin orden') AS ordenProduccion,
@@ -174,6 +217,10 @@ SELECT
   COALESCE(NULLIF(LTRIM(RTRIM(a.EstiloFinal)), ''), 'Sin estilo final') AS estiloFinal,
   COUNT_BIG(*) AS registros,
   SUM(w.libras) AS librasTotales,
+  SUM(aros.cantidad) AS cantidadAros,
+  SUM(aros.sinConversionLb) AS arosSinConversionLb,
+  ${PENDING_ITEM_CODE_SQL} AS aroPendienteCodigo,
+  ${PENDING_ITEM_NAME_SQL} AS aroPendienteDescripcion,
   SUM(CASE WHEN a.fkTipo = 2 THEN w.libras ELSE 0 END) AS reempaque,
   SUM(CASE WHEN a.fkTipo = 1 THEN w.libras ELSE 0 END) AS reproceso,
   SUM(CASE WHEN a.fkTipo IN (1, 2) THEN 0 ELSE w.libras END) AS librasFinales,
@@ -189,12 +236,13 @@ GROUP BY
   COALESCE(NULLIF(LTRIM(RTRIM(a.ClienteTipoTexto)), ''), 'Sin tipo de cliente'),
   COALESCE(NULLIF(LTRIM(RTRIM(a.NombreGrupo)), ''), 'Sin cliente'),
   COALESCE(NULLIF(LTRIM(RTRIM(a.TallaExport)), ''), 'Sin talla'),
-  COALESCE(NULLIF(LTRIM(RTRIM(a.EstiloFinal)), ''), 'Sin estilo final')
+  COALESCE(NULLIF(LTRIM(RTRIM(a.EstiloFinal)), ''), 'Sin estilo final'),
+  ${PENDING_ITEM_CODE_SQL}, ${PENDING_ITEM_NAME_SQL}
 ORDER BY fecha DESC, ordenProduccion, cliente, proceso, tipoCliente, talla, estiloFinal
 `;
 
 export async function getExecutiveDetail(fechaInicial: string, fechaFinal: string, scope: ExecutiveDetailScope, refresh = false) {
-  return withTtlCache(JSON.stringify(['reportes-ejecutivos-detalle:v2', { fechaInicial, fechaFinal }, scope]), reportCacheTtl(fechaFinal, fechaInicial), async () => {
+  return withTtlCache(JSON.stringify(['reportes-ejecutivos-detalle:v5:aros-pendientes-items', { fechaInicial, fechaFinal }, scope]), reportCacheTtl(fechaFinal, fechaInicial), async () => {
     const raw = await runQuery(EXECUTIVE_DETAIL_QUERY, [
       { name: 'Fecha_Inicial', type: sql.Date, value: fechaInicial },
       { name: 'Fecha_Final', type: sql.Date, value: fechaFinal },
@@ -208,7 +256,7 @@ export async function getExecutiveDetail(fechaInicial: string, fechaFinal: strin
       const item: ExecutiveDetailRow = {
         fecha: String(row.fecha), ordenProduccion: String(row.ordenProduccion),
         proceso: String(row.proceso), tipoCliente: String(row.tipoCliente), cliente: String(row.cliente),
-        talla: String(row.talla), estiloFinal: String(row.estiloFinal), registros, ...emptyRow(),
+        talla: String(row.talla), estiloFinal: String(row.estiloFinal), registros, ...emptyRow(), arosPendientes: pendingItemsFromRow(row),
       };
       for (const metric of metrics) {
         const value = Number(row[metric]);

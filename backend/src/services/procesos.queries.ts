@@ -1,3 +1,5 @@
+import { ITEM_RING_COUNTS_CTE } from './item-rings.queries';
+
 /**
  * Consultas SQL de los módulos de proceso: Recepción, Descabezado y
  * Clasificado (fuente STB_data) y Exportaciones y Compra de Materia
@@ -501,14 +503,7 @@ function exportClientSql(lote: 'lr' | 'v'): string {
 
 function exportacionesGroupsQuery(soloContenedores: boolean): string {
   return `
-WITH ItemAnillos AS (
-  SELECT pci.fkItem, MAX(pc.Unidades) AS AnillosPorMaster
-  FROM dbo.ProductosClienteItem pci
-  JOIN dbo.ProductosCliente pc ON pc.IDproducto = pci.fkProducto
-  WHERE pc.Unidades > 0
-  GROUP BY pci.fkItem
-  HAVING COUNT(DISTINCT pc.Unidades) = 1
-)
+WITH ${ITEM_RING_COUNTS_CTE}
 SELECT
   e.FechaCarga AS Dia,
   e.NumeroContenedor AS Contenedor,
@@ -544,14 +539,7 @@ export const EXPORTACIONES_LIBRAS_QUERY = exportacionesGroupsQuery(false);
 
 /** Desglose de un contenedor abierto: una fila por cliente, orden e ítem. */
 export const EXPORTACIONES_CONTENEDOR_DETALLE_QUERY = `
-WITH ItemAnillos AS (
-  SELECT pci.fkItem, MAX(pc.Unidades) AS AnillosPorMaster
-  FROM dbo.ProductosClienteItem pci
-  JOIN dbo.ProductosCliente pc ON pc.IDproducto = pci.fkProducto
-  WHERE pc.Unidades > 0
-  GROUP BY pci.fkItem
-  HAVING COUNT(DISTINCT pc.Unidades) = 1
-)
+WITH ${ITEM_RING_COUNTS_CTE}
 SELECT
   e.FechaCarga AS Dia,
   e.ReferenciaEnvio AS Referencia,
