@@ -24,7 +24,7 @@ test('SQL: códigos, dispositivos permanentes, aislamiento por enlace, rotación
   try{
     const link=await sharing.createRankingsShare(owner,'Pantalla de prueba');
     const second=await sharing.createRankingsShare(owner,'Otra pantalla');
-    assert.match(link.url,/^https:\/\/gerencia\.esfseafood\.com\/compartido\/rankings\/[A-HJ-NP-Z2-9]{6}$/);
+    assert.match(link.url,/^https:\/\/gerencia\.esfseafood\.com\/[A-HJ-NP-Z2-9]{6}$/);
     const slug=slugOf(link.url),secondSlug=slugOf(second.url);
     assert.match(link.code,/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
     const stored=await new sql.Request(tx).input('id',sql.UniqueIdentifier,link.id).query('SELECT codigo_hash FROM dbo.dashboard_rankings_enlaces WHERE id=@id');

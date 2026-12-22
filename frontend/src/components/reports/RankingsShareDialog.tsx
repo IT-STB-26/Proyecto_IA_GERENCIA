@@ -8,6 +8,14 @@ import { apiClient } from '../../api/client';
 
 type Link = { id: string; nombre: string; url: string; creadoEn: string; revocadoEn?: string | null; codigoExpiraEn?: string; creadoPor?: string };
 const action = { headers: { 'X-Rankings-Share-Action': 'manage' } };
+// Muestra la causa que envía el servidor (dominio sin configurar, sin permiso, sesión vencida…).
+const loadError = (error: unknown) => {
+  if (!isAxiosError(error)) return '.';
+  const message = typeof error.response?.data?.error === 'string' ? error.response.data.error : '';
+  const status = error.response?.status;
+  if (status === 404 && !message) return ': el servidor aún no tiene esta función publicada (404).';
+  return message ? `: ${message}${status ? ` (${status})` : ''}` : status ? ` (error ${status}).` : ': no hay conexión con el servidor.';
+};
 export default function RankingsShareDialog({ open, onClose, userId }: { open: boolean; onClose: () => void; userId: string }) {
   const [name,setName] = useState('Pantalla de Rankings');
   const [fresh,setFresh] = useState<{url:string;code:string}|null>(null);
@@ -32,7 +40,7 @@ export default function RankingsShareDialog({ open, onClose, userId }: { open: b
     <DialogTitle>Compartir Rankings · acceso de solo lectura</DialogTitle>
     <DialogContent dividers><Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">El enlace no vence. Cada televisor pide el código una sola vez y queda recordado. El código vale 24 horas; generar uno nuevo no desconecta los televisores ya autorizados. Revocar bloquea todo el enlace. Esta lista es compartida por todos los que tienen el permiso.</Typography>
-      {(error||query.isError) && <Alert severity="error">{error||'No se pudieron cargar los enlaces. Verifica que se haya aplicado la migración y configurado el dominio HTTPS.'}</Alert>}
+      {(error||query.isError) && <Alert severity="error">{error||`No se pudieron cargar los enlaces${loadError(query.error)}`}</Alert>}
       {copied && <Alert severity="success" onClose={()=>setCopied('')}>{copied}</Alert>}
       <Stack direction={{xs:'column',sm:'row'}} spacing={1}>
         <TextField fullWidth size="small" label="Nombre de la pantalla" value={name} onChange={e=>setName(e.target.value)} inputProps={{maxLength:80}} />

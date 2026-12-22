@@ -18,8 +18,8 @@ interface Snapshot {pelado:Ranking;descabezado:Ranking;rooms:Pick<PeladoPorSalaR
 export default function SharedRankingsPage() {
   const parts=window.location.pathname.split('/').filter(Boolean);
   // Se acepta escrito en minúsculas; la API y la cookie usan la forma en mayúsculas.
-  const id=parts.length===3&&parts[0]==='compartido'&&parts[1]==='rankings'?parts[2].toUpperCase():'';
-  useEffect(()=>{if(SLUG.test(id)&&parts[2]!==id)window.history.replaceState(null,'',`/compartido/rankings/${id}`);},[id]);
+  const id=parts.length===1?parts[0].toUpperCase():'';
+  useEffect(()=>{if(SLUG.test(id)&&window.location.pathname!==`/${id}`)window.history.replaceState(null,'',`/${id}`);},[id]);
   const secure=window.location.protocol==='https:'||(import.meta.env.DEV&&['localhost','127.0.0.1','[::1]'].includes(window.location.hostname));
   const [locked,setLocked]=useState(false);
   const [code,setCode]=useState('');

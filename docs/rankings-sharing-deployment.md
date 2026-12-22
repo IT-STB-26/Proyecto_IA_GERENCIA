@@ -8,9 +8,9 @@ La pantalla compartida es de lectura, solo para los top 10 de Pelado y Descabeza
 2. Definir en backend `RANKINGS_SHARE_ORIGIN=https://gerencia.esfseafood.com`. No se usa el encabezado Host del visitante para generar enlaces. Mantener el dominio web en `CORS_ORIGIN` si API y web tienen orígenes distintos, con credenciales habilitadas y sin comodines.
 3. Ejecutar `npm run migrate` en backend (versiones 22 a 25; la 24 añade el enlace corto y la 25 hace que los enlaces no dependan de quien los creó). La migración solo añade tablas de enlaces y dispositivos a la base de autenticación. En el entorno local de este proyecto ya se aplicó la versión 22; no se creó ningún enlace real.
 4. Publicar mediante HTTPS tanto el dominio web como el de API y redirigir HTTP a HTTPS. Los dos dominios pertenecen al mismo sitio `esfseafood.com`, necesario para sus cookies SameSite=Strict. No trasladar la API a un dominio de terceros sin revisar esta arquitectura.
-5. En el alojamiento estático Render, añadir **antes** de la regla SPA general: Rewrite `/compartido/rankings/*` → `/rankings.html`. Este HTML no carga fuentes ni recursos externos. Si se conserva el fallback a index.html, la aplicación reconoce igualmente la ruta compartida sin consultar la sesión normal y aplica su política de contenido, pero se recomienda el HTML dedicado.
+5. En el sitio estático de Render, añadir la regla Rewrite `/*` → `/index.html` (al final de la lista). El enlace vive en la raíz (`/K7MP3X`); la aplicación lo reconoce, no consulta la sesión normal y aplica su política de contenido restringida.
 6. Excluir `/api/shared/rankings/*` y `/api/rankings-shares*` de cualquier caché CDN; conservar el `private, no-store` que devuelve la API.
-7. Configurar los siguientes encabezados en el hosting estático para `/compartido/rankings/*` (Nginx del repositorio ya los incluye):
+7. Configurar los siguientes encabezados en el hosting estático para los enlaces `/XXXXXX` (Nginx del repositorio ya los incluye):
 
 ```
 Cache-Control: private, no-store, max-age=0
@@ -24,7 +24,7 @@ Content-Security-Policy: default-src 'self'; base-uri 'none'; object-src 'none';
 
 ## Uso
 
-Quien tenga el permiso «Generar códigos de acceso» abre Rankings → Compartir pantalla → Crear enlace. La lista de enlaces es única y compartida: cualquiera con el permiso puede ver todos, generar un código nuevo o revocarlos. El enlace es corto (`/compartido/rankings/K7MP3X`, seis caracteres sin I, O, 0 ni 1, sin distinguir mayúsculas); no es secreto, la protección está en el código. El código generado se muestra únicamente en esa operación y puede copiarse por separado del enlace. No se recupera desde la base; puede reemplazarse por uno nuevo.
+Quien tenga el permiso «Generar códigos de acceso» abre Rankings → Compartir pantalla → Crear enlace. La lista de enlaces es única y compartida: cualquiera con el permiso puede ver todos, generar un código nuevo o revocarlos. El enlace es corto (`https://gerencia.esfseafood.com/K7MP3X`, seis caracteres sin I, O, 0 ni 1, sin distinguir mayúsculas); no es secreto, la protección está en el código. El código generado se muestra únicamente en esa operación y puede copiarse por separado del enlace. No se recupera desde la base; puede reemplazarse por uno nuevo.
 
 El enlace no tiene fecha de vencimiento. Cada navegador introduce el código una vez y recibe una cookie propia HttpOnly, Secure y SameSite=Strict, limitada a ese enlace y a las rutas de la API compartida. La cookie dura un año sin uso y se renueva al consultar la pantalla; la autorización del servidor no tiene vencimiento automático. Borrar cookies, bloquear la pantalla o revocar el enlace obliga a autorizar nuevamente. El código vence a las 24 horas; generar uno nuevo no desconecta los televisores ya autorizados. Los navegadores también pueden eliminar cookies por sus propias políticas.
 

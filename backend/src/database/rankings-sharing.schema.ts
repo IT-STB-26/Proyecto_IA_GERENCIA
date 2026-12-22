@@ -59,7 +59,7 @@ BEGIN
 END;
 `;
 
-// Enlaces cortos y fáciles de escribir en un televisor (/compartido/rankings/K7MP3X).
+// Enlaces cortos y fáciles de escribir en un televisor (https://gerencia.esfseafood.com/K7MP3X).
 // El índice se crea con EXEC porque la columna aún no existe al compilar el lote.
 export const RANKINGS_SHARING_SLUG_MIGRATION = `
 SET XACT_ABORT ON;

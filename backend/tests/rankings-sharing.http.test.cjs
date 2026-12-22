@@ -18,7 +18,7 @@ sharing.openRankingsDevice=async(link,code)=>{
 sharing.authorizeRankingsDevice=async(link,value)=>active&&valid&&link===id&&devices.has(value);
 sharing.closeRankingsDevice=async(_link,value)=>{devices.delete(value);};
 sharing.getSharedRankingsSnapshot=async()=>{loads++;return {pelado:{employees:[]},descabezado:{employees:[]},rooms:{salas:[]}};};
-sharing.listRankingsShares=async()=>[{id,url:`https://gerencia.esfseafood.com/compartido/rankings/${id}`}];
+sharing.listRankingsShares=async()=>[{id,url:`https://gerencia.esfseafood.com/${id}`}];
 sharing.createRankingsShare=async(owner,label)=>({id,nombre:label,code:'abcdefghijklmnop',owner});
 sharing.revokeRankingsShare=async()=>{active=false;};
 sharing.generateRankingsShareCode=async()=>({code:'newabcdefghijklmn'});

@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import App from './App';
 import SharedRankingsPage from './pages/SharedRankingsPage';
-const sharedView = window.location.pathname.startsWith('/compartido/rankings');
+// La app no usa rutas en la URL; un único segmento de 6 caracteres es el enlace de un televisor (/K7MP3X).
+const sharedView = /^\/[A-HJ-NP-Z2-9]{6}\/?$/i.test(window.location.pathname);
 const Entry = sharedView ? SharedRankingsPage : App;
 // También cubre alojamientos que aún reescriben todas las rutas SPA a index.html.
 if (sharedView) {

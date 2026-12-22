@@ -32,7 +32,8 @@ export function rankingsSharingOrigin(): string {
     return url.origin;
   } catch { throw new ApiError(503, 'Configura RANKINGS_SHARE_ORIGIN con el dominio HTTPS publicado.'); }
 }
-const shareUrl = (slug: string) => `${rankingsSharingOrigin()}/compartido/rankings/${slug}`;
+// Enlace en la raíz del dominio: https://gerencia.esfseafood.com/K7MP3X
+const shareUrl = (slug: string) => `${rankingsSharingOrigin()}/${slug}`;
 
 // Lista única: todos los que tienen el permiso ven y gestionan los mismos enlaces.
 export async function listRankingsShares() {
