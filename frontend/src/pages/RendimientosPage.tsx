@@ -129,15 +129,18 @@ export default function RendimientosPage(_props: { userId: string }) {
         <Typography variant="caption" color="text.secondary">{card.detail}</Typography>
       </Paper>)}
     </Box>
-    <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', p: 1.5 }}>
-      <Button fullWidth endIcon={chartOpen ? <ExpandLessIcon /> : <ExpandMoreIcon />} onClick={() => setChartOpen(open => !open)} aria-expanded={chartOpen} sx={{ justifyContent: 'space-between', textTransform: 'none' }}>Rendimiento diario · Empacadas / clasificadas (%) · {chartOpen ? 'Ocultar gráfica' : 'Mostrar gráfica'}</Button>
-      <Collapse in={chartOpen} unmountOnExit><Chart type="line" height={280} options={chartOptions} series={[{ name: 'Rendimiento', data: (data?.diario ?? []).filter(row => row.rendimiento !== null).map(row => Number(row.rendimiento)) }]} /></Collapse>
-    </Paper>
     <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', overflow: 'hidden' }}>
       <Stack direction="row" alignItems="center" spacing={1} sx={{ pr: 1.25, borderBottom: 1, borderColor: 'divider' }}>
         <Tabs value={tab} onChange={(_, value: number) => { setTab(value); setSearch(''); setColumnFilters({}); setSort({ key: value === 2 ? 'fechaProduccion' : value === 1 ? 'codigoLote' : 'fecha', direction: 'asc' }); }} variant="scrollable" scrollButtons="auto" sx={{ flex: 1, minWidth: 0 }}>{views.map(item => <Tab key={item.key} label={item.label} />)}</Tabs>
         <TextField size="small" placeholder="Buscar en esta tabla" value={search} onChange={event => setSearch(event.target.value)} sx={{ width: { xs: 160, sm: 240 }, flexShrink: 0, '& input': { py: .75 } }} inputProps={{ 'aria-label': 'Buscar en esta tabla' }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }} />
+        <Button size="small" variant="outlined" endIcon={chartOpen ? <ExpandLessIcon /> : <ExpandMoreIcon />} onClick={() => setChartOpen(open => !open)} aria-expanded={chartOpen} aria-controls="rendimientos-grafica" sx={{ flexShrink: 0, whiteSpace: 'nowrap', textTransform: 'none' }}>{chartOpen ? 'Ocultar gráfica' : 'Mostrar gráfica'}</Button>
       </Stack>
+      <Collapse id="rendimientos-grafica" in={chartOpen} unmountOnExit>
+        <Box sx={{ p: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+          <Typography variant="subtitle2" fontWeight={800}>Rendimiento diario · Empacadas / clasificadas (%)</Typography>
+          <Chart type="line" height={280} options={chartOptions} series={[{ name: 'Rendimiento', data: (data?.diario ?? []).filter(row => row.rendimiento !== null).map(row => Number(row.rendimiento)) }]} />
+        </Box>
+      </Collapse>
       {query.isPending && !dateError ? <Box sx={{ p: 5, textAlign: 'center' }}><CircularProgress /></Box> : <TableContainer sx={{ maxHeight: 560 }}>
         <Table stickyHeader size="small" sx={{ minWidth: 1050, '& td': { fontVariantNumeric: 'tabular-nums' } }}>
           <TableHead><TableRow>{view.columns.map(column => <TableCell key={column.key} align={isNumeric(column) ? 'right' : 'left'} sx={{ fontWeight: 800, whiteSpace: 'nowrap' }}>
