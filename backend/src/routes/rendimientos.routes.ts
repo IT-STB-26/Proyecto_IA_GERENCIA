@@ -16,7 +16,7 @@ router.get('/', asyncHandler(async (req, res) => {
     return;
   }
   const report = await withTtlCache(
-    JSON.stringify(['rendimientos-produccion:v2:compra-empaque', { fechaInicial, fechaFinal }]),
+    JSON.stringify(['rendimientos-produccion:v4:merma-diaria-empaque', { fechaInicial, fechaFinal }]),
     reportCacheTtl(fechaFinal, fechaInicial),
     () => getRendimientosProduccion(fechaInicial, fechaFinal),
     req.query.refresh === 'true',

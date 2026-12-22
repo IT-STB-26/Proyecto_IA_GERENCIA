@@ -510,7 +510,9 @@ const PAGE_DEV_DETAILS: Record<DashboardView, PageDevDetails> = {
         bullets: [
           'STB_data: CL_LoteCompra.LibrasAdquiridas aporta la base clasificada del reporte y las lagunas distintas por finca.',
           'PlantaEmpacadora: AV_MateriaPrima, filtrada por TipoMateria FRESCO, aporta las compras por FechaProduccion.',
-          'AV_OrdenesProduccion_TotalLibras.TotalLibras aporta el empaque; LoteProduccion se relaciona con CL_LoteCompra.CodigoLote.',
+          'AV_OrdenesProduccion_TotalLibras.TotalLibras aporta el empaque; LoteProduccion se relaciona con CL_LoteCompra.CodigoLote. AV_OrdenesProduccion aporta TipoOP, Finca, Laguna y Ciclo.',
+          'Másteres = COUNT(DISTINCT Seriales.FkMaster) por OP antes de combinar pesos. Talla = DCP_TALLAS.NOMBRE_TALLA; consumos, saldo y datos de cierre provienen de CL_LoteCompra.',
+          'Detalle: se agrupa por fecha de actividad y FkLoteRemision. Compradas usa AV_MateriaPrima; procesadas usa FechaProduccion de las OP con lote codificado. Estado usa los períodos de CierresFechasCompras.',
           'SobrantesMasteres aporta Libras por FechaOrigen, excluyendo Anulado. Cada fuente se agrega separadamente para evitar duplicación.',
         ],
       },
@@ -518,7 +520,7 @@ const PAGE_DEV_DETAILS: Record<DashboardView, PageDevDetails> = {
         heading: 'Cálculos y consulta',
         bullets: [
           'Rendimiento = empacadas ÷ clasificadas × 100; sin base clasificada se devuelve null.',
-          'Merma = compradas − clasificadas. Vs. año = rendimiento diario − rendimiento anual, en puntos porcentuales.',
+          'Merma diaria = empacadas + sobrantes − compradas; merma del detalle = compradas − procesadas. Vs. año = rendimiento diario − rendimiento anual, en puntos porcentuales.',
           'Año y mes acumulan desde su inicio hasta fechaFinal; período usa fechaInicial y fechaFinal.',
           'GET /api/rendimientos?fechaInicial=YYYY-MM-DD&fechaFinal=YYYY-MM-DD devuelve indicadores, diario, lotes, ordenes y detalle.',
           'El rango se aplica a la fecha de compra del lote; la fecha de producción de la OP puede ser posterior.',

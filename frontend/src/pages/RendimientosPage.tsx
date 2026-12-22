@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Alert, Box, Button, CircularProgress, Collapse, InputAdornment, Paper, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Tabs, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Collapse, InputAdornment, Paper, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableFooter, TableHead, TableRow, TableSortLabel, Tabs, TextField, Typography } from '@mui/material';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -10,52 +10,65 @@ import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { apiClient } from '../api/client';
 import ProcessFilters from '../components/filters/ProcessFilters';
+import ColumnFilter from '../components/tables/ColumnFilter';
+import { columnFilterOptions, matchesColumnFilters, type ColumnFilters } from '../utils/columnFilters';
 import { useFilters } from '../context/FiltersContext';
 import { getDateFilterError } from '../utils/dateFilters';
 
 type Totals = { clasificadas: number; compradas: number; empacadas: number; sobrantes: number; rendimiento: number | null; merma: number };
 type DataRow = Record<string, string | number | null>;
 type Report = { anio: Totals; mes: Totals; periodo: Totals; lagunas: number; diario: DataRow[]; lotes: DataRow[]; ordenes: DataRow[]; detalle: DataRow[]; actualizado: string };
-type Column = { key: string; label: string; kind?: 'date' | 'number' | 'classified' | 'percent' | 'points' };
+type Column = { key: string; label: string; kind?: 'date' | 'datetime' | 'number' | 'classified' | 'percent' | 'integer' };
 const views: { label: string; key: 'diario' | 'lotes' | 'ordenes' | 'detalle'; columns: Column[] }[] = [
   { label: 'Rendimiento diario', key: 'diario', columns: [
     { key: 'fecha', label: 'Fecha de compra', kind: 'date' }, { key: 'clasificadas', label: 'Clasificadas (lb)', kind: 'classified' },
     { key: 'compradas', label: 'Compradas (lb)', kind: 'number' }, { key: 'empacadas', label: 'Empacadas (lb)', kind: 'number' },
     { key: 'sobrantes', label: 'Sobrantes (lb)', kind: 'number' }, { key: 'rendimiento', label: 'Rendimiento', kind: 'percent' },
-    { key: 'merma', label: 'Merma (lb)', kind: 'number' }, { key: 'vsAnio', label: 'Vs. año (pts.)', kind: 'points' },
+    { key: 'merma', label: 'Merma (lb)', kind: 'number' },
   ] },
   { label: 'Lotes clasificados', key: 'lotes', columns: [
-    { key: 'fecha', label: 'Fecha de compra', kind: 'date' }, { key: 'codigoLote', label: 'Lote' }, { key: 'finca', label: 'Finca' },
-    { key: 'laguna', label: 'Laguna' }, { key: 'talla', label: 'Talla' }, { key: 'clasificadas', label: 'Clasificadas (lb)', kind: 'classified' },
-    { key: 'empacadas', label: 'Empacadas (lb)', kind: 'number' }, { key: 'rendimiento', label: 'Rendimiento', kind: 'percent' },
+    { key: 'codigoLote', label: 'Código de lote' }, { key: 'fecha', label: 'Fecha', kind: 'date' },
+    { key: 'talla', label: 'Talla' }, { key: 'laguna', label: 'Laguna' }, { key: 'finca', label: 'Finca' },
+    { key: 'clasificadas', label: 'Lb adquiridas', kind: 'classified' }, { key: 'consumidas', label: 'Lb consumidas', kind: 'classified' },
+    { key: 'saldo', label: 'Saldo (lb)', kind: 'classified' }, { key: 'empacadas', label: 'Lb empacadas', kind: 'number' },
+    { key: 'estado', label: 'Estado' }, { key: 'rendimiento', label: 'Rendimiento', kind: 'percent' },
+    { key: 'tipoCierre', label: 'Tipo de cierre' }, { key: 'fechaCierre', label: 'Fecha de cierre', kind: 'datetime' },
+    { key: 'fechaRegistro', label: 'Fecha de registro', kind: 'datetime' },
   ] },
   { label: 'OP empacadas', key: 'ordenes', columns: [
-    { key: 'orden', label: 'Orden de producción' }, { key: 'fechaProduccion', label: 'Fecha de producción', kind: 'date' },
-    { key: 'item', label: 'Código de producto' }, { key: 'descripcion', label: 'Producto' }, { key: 'empacadas', label: 'Empacadas (lb)', kind: 'number' },
+    { key: 'tipoOrden', label: 'Tipo de orden' }, { key: 'item', label: 'Código de ítem' }, { key: 'descripcion', label: 'Producto' },
+    { key: 'fechaProduccion', label: 'Fecha OP', kind: 'date' }, { key: 'codigoLote', label: 'Lote de producción' },
+    { key: 'finca', label: 'Finca' }, { key: 'laguna', label: 'Laguna' }, { key: 'ciclo', label: 'Ciclo' },
+    { key: 'empacadas', label: 'Empacadas (lb)', kind: 'number' }, { key: 'masteres', label: 'Másteres', kind: 'integer' },
+    { key: 'orden', label: 'N° OP' },
   ] },
   { label: 'Detalle de OP por lote', key: 'detalle', columns: [
-    { key: 'fecha', label: 'Fecha de compra', kind: 'date' }, { key: 'codigoLote', label: 'Lote' }, { key: 'orden', label: 'Orden de producción' },
-    { key: 'fechaProduccion', label: 'Fecha de producción', kind: 'date' }, { key: 'item', label: 'Código de producto' },
-    { key: 'descripcion', label: 'Producto' }, { key: 'empacadas', label: 'Empacadas (lb)', kind: 'number' },
+    { key: 'empacadas', label: 'Empacadas (lb)', kind: 'number' }, { key: 'fecha', label: 'Fecha actividad', kind: 'date' },
+    { key: 'finca', label: 'Finca' }, { key: 'laguna', label: 'Laguna' }, { key: 'ciclo', label: 'Ciclo' },
+    { key: 'compradas', label: 'Compradas (lb)', kind: 'number' }, { key: 'procesadas', label: 'Procesadas (lb)', kind: 'number' },
+    { key: 'merma', label: 'Merma (lb)', kind: 'number' }, { key: 'estado', label: 'Estado' }, { key: 'loteRemision', label: 'Lote de remisión' },
   ] },
 ];
 const number = (value: number, digits = 2) => value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 function display(value: string | number | null | undefined, kind?: Column['kind']) {
-  if (value === null || value === undefined) return '—';
+  if (value === null || value === undefined || value === '') return '—';
+  if (kind === 'datetime') return dayjs(value).format('DD-MMM-YYYY HH:mm');
+  if (kind === 'integer') return number(Number(value), 0);
   if (kind === 'date') return dayjs(value).format('DD-MMM-YYYY');
   if (kind === 'percent') return `${number(Number(value))} %`;
-  if (kind === 'points') return `${Number(value) >= 0 ? '+' : ''}${number(Number(value), 1)}`;
   if (kind === 'classified') return number(Number(value), 3);
   if (kind === 'number') return number(Number(value));
   return String(value);
 }
+
+const isNumeric = (column: Column) => Boolean(column.kind && !['date', 'datetime'].includes(column.kind));
 
 export default function RendimientosPage(_props: { userId: string }) {
   const { filters, showChartValues } = useFilters();
   const [chartOpen, setChartOpen] = useState(false);
   const [tab, setTab] = useState(0);
   const [search, setSearch] = useState('');
-  const [columnFilters, setColumnFilters] = useState<Record<string, string>>({});
+  const [columnFilters, setColumnFilters] = useState<ColumnFilters>({});
   const [sort, setSort] = useState({ key: 'fecha', direction: 'asc' as 'asc' | 'desc' });
   const dateError = getDateFilterError(filters);
   const forceRefresh = useRef(false);
@@ -73,7 +86,7 @@ export default function RendimientosPage(_props: { userId: string }) {
   const view = views[tab];
   const source = data?.[view.key] ?? [];
   const rows = source.filter(row => view.columns.some(column => display(row[column.key], column.kind).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
-    && view.columns.every(column => !columnFilters[column.key] || display(row[column.key], column.kind).toLocaleLowerCase().includes(columnFilters[column.key].toLocaleLowerCase())))
+    && matchesColumnFilters(columnFilters, key => display(row[key], view.columns.find(column => column.key === key)?.kind)))
     .sort((a, b) => {
       const left = a[sort.key], right = b[sort.key];
       const comparison = typeof left === 'number' && typeof right === 'number' ? left - right : String(left ?? '').localeCompare(String(right ?? ''));
@@ -83,7 +96,8 @@ export default function RendimientosPage(_props: { userId: string }) {
   const classified = sums('clasificadas'), packed = sums('empacadas');
   const rate = classified > 0 ? packed / classified * 100 : null;
   const totals: DataRow = { clasificadas: classified, compradas: sums('compradas'), empacadas: packed, sobrantes: sums('sobrantes'),
-    merma: sums('compradas') - classified, rendimiento: rate, vsAnio: rate !== null && data?.anio.rendimiento != null ? rate - data.anio.rendimiento : null };
+    consumidas: sums('consumidas'), saldo: sums('saldo'), masteres: sums('masteres'),
+    merma: sums('merma'), procesadas: sums('procesadas'), rendimiento: rate };
   const cards = [
     { label: 'Rendimiento del año', value: data?.anio.rendimiento, percent: true, detail: `Empacadas / clasificadas · ${filters.fechaFinal.slice(0, 4)}` },
     { label: 'Rendimiento del mes', value: data?.mes.rendimiento, percent: true, detail: `Empacadas / clasificadas · ${dayjs(filters.fechaFinal).format('MMMM YYYY')}` },
@@ -120,16 +134,23 @@ export default function RendimientosPage(_props: { userId: string }) {
       <Collapse in={chartOpen} unmountOnExit><Chart type="line" height={280} options={chartOptions} series={[{ name: 'Rendimiento', data: (data?.diario ?? []).filter(row => row.rendimiento !== null).map(row => Number(row.rendimiento)) }]} /></Collapse>
     </Paper>
     <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', overflow: 'hidden' }}>
-      <Tabs value={tab} onChange={(_, value: number) => { setTab(value); setSearch(''); setColumnFilters({}); setSort({ key: value === 2 ? 'fechaProduccion' : 'fecha', direction: 'asc' }); }} variant="scrollable" scrollButtons="auto" sx={{ borderBottom: 1, borderColor: 'divider' }}>{views.map(item => <Tab key={item.key} label={item.label} />)}</Tabs>
-      <Box sx={{ p: 1.5 }}><TextField size="small" placeholder="Buscar en esta tabla" value={search} onChange={event => setSearch(event.target.value)} sx={{ width: { xs: '100%', sm: 360 } }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }} /></Box>
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ pr: 1.25, borderBottom: 1, borderColor: 'divider' }}>
+        <Tabs value={tab} onChange={(_, value: number) => { setTab(value); setSearch(''); setColumnFilters({}); setSort({ key: value === 2 ? 'fechaProduccion' : value === 1 ? 'codigoLote' : 'fecha', direction: 'asc' }); }} variant="scrollable" scrollButtons="auto" sx={{ flex: 1, minWidth: 0 }}>{views.map(item => <Tab key={item.key} label={item.label} />)}</Tabs>
+        <TextField size="small" placeholder="Buscar en esta tabla" value={search} onChange={event => setSearch(event.target.value)} sx={{ width: { xs: 160, sm: 240 }, flexShrink: 0, '& input': { py: .75 } }} inputProps={{ 'aria-label': 'Buscar en esta tabla' }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }} />
+      </Stack>
       {query.isPending && !dateError ? <Box sx={{ p: 5, textAlign: 'center' }}><CircularProgress /></Box> : <TableContainer sx={{ maxHeight: 560 }}>
         <Table stickyHeader size="small" sx={{ minWidth: 1050, '& td': { fontVariantNumeric: 'tabular-nums' } }}>
-          <TableHead><TableRow>{view.columns.map(column => <TableCell key={column.key} align={column.kind && column.kind !== 'date' ? 'right' : 'left'} sx={{ fontWeight: 800, whiteSpace: 'nowrap' }}><TableSortLabel active={sort.key === column.key} direction={sort.key === column.key ? sort.direction : 'asc'} onClick={() => setSort({ key: column.key, direction: sort.key === column.key && sort.direction === 'asc' ? 'desc' : 'asc' })}>{column.label}</TableSortLabel></TableCell>)}</TableRow>
-            <TableRow>{view.columns.map(column => <TableCell key={column.key} sx={{ top: 37, py: .75 }}><TextField size="small" placeholder="Filtrar…" value={columnFilters[column.key] ?? ''} onChange={event => setColumnFilters(current => ({ ...current, [column.key]: event.target.value }))} inputProps={{ 'aria-label': `Filtrar ${column.label}` }} sx={{ minWidth: 90, '& input': { py: .5, fontSize: 12 } }} /></TableCell>)}</TableRow>
-          </TableHead>
-          <TableBody>{rows.length === 0 ? <TableRow><TableCell colSpan={view.columns.length} align="center" sx={{ py: 5 }}>No hay datos para el rango y los filtros seleccionados.</TableCell></TableRow> : rows.map((row, index) => <TableRow key={`${view.key}-${index}`} hover>{view.columns.map(column => <TableCell key={column.key} align={column.kind && column.kind !== 'date' ? 'right' : 'left'} sx={{ whiteSpace: column.key === 'descripcion' ? 'normal' : 'nowrap' }}>{display(row[column.key], column.kind)}</TableCell>)}</TableRow>)}
-            <TableRow sx={{ position: 'sticky', bottom: 0, bgcolor: 'primary.main', '& td': { color: 'primary.contrastText', fontWeight: 800 } }}>{view.columns.map((column, index) => <TableCell key={column.key} align={column.kind && column.kind !== 'date' ? 'right' : 'left'}>{index === 0 ? 'Gran total' : column.kind && column.kind !== 'date' ? display(totals[column.key], column.kind) : ''}</TableCell>)}</TableRow>
+          <TableHead><TableRow>{view.columns.map(column => <TableCell key={column.key} align={isNumeric(column) ? 'right' : 'left'} sx={{ fontWeight: 800, whiteSpace: 'nowrap' }}>
+            <Stack direction="row" alignItems="center" justifyContent={isNumeric(column) ? 'flex-end' : 'flex-start'} spacing={.25}>
+              <TableSortLabel active={sort.key === column.key} direction={sort.key === column.key ? sort.direction : 'asc'} onClick={() => setSort({ key: column.key, direction: sort.key === column.key && sort.direction === 'asc' ? 'desc' : 'asc' })}>{column.label}</TableSortLabel>
+              <ColumnFilter key={`${view.key}-${column.key}`} label={column.label} options={columnFilterOptions(source.map(row => display(row[column.key], column.kind)))} selected={columnFilters[column.key] ?? []} onChange={values => setColumnFilters(current => ({ ...current, [column.key]: values }))} />
+            </Stack>
+          </TableCell>)}</TableRow></TableHead>
+          <TableBody>{rows.length === 0 ? <TableRow><TableCell colSpan={view.columns.length} align="center" sx={{ py: 5 }}>No hay datos para el rango y los filtros seleccionados.</TableCell></TableRow> : rows.map((row, index) => <TableRow key={`${view.key}-${index}`} hover>{view.columns.map(column => <TableCell key={column.key} align={isNumeric(column) ? 'right' : 'left'} sx={{ whiteSpace: column.key === 'descripcion' ? 'normal' : 'nowrap' }}>{display(row[column.key], column.kind)}</TableCell>)}</TableRow>)}
           </TableBody>
+          <TableFooter>
+            <TableRow sx={{ '& td': { position: 'sticky', bottom: 0, zIndex: 2, bgcolor: 'primary.main', color: 'primary.contrastText', fontWeight: 800, borderTop: '2px solid', borderTopColor: 'primary.dark', whiteSpace: 'nowrap' } }}>{view.columns.map((column, index) => <TableCell key={column.key} align={isNumeric(column) ? 'right' : 'left'}>{isNumeric(column) ? display(totals[column.key], column.kind) : index === (view.key === 'detalle' ? 1 : 0) ? 'Gran total' : column.key === 'orden' ? `OP: ${new Set(rows.map(row => row.orden)).size}` : ''}</TableCell>)}</TableRow>
+          </TableFooter>
         </Table>
       </TableContainer>}
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', p: 1.5 }}>{rows.length} filas de {source.length} · {data ? `Actualizado ${dayjs(data.actualizado).format('DD-MMM-YYYY HH:mm')}` : 'Sin actualizar'}</Typography>
