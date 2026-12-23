@@ -51,9 +51,9 @@ const PROCESSES = [
 ] as const;
 const ROOMS_ACCENT = { accent: '#10b981', deep: '#047857' };
 
-/** Libras con sus dos decimales, como se registran en la báscula. */
+/** Libras con sus dos decimales, como se registran en la báscula (top de Pelado). */
 const lbs = (value: number) => value.toLocaleString('es-HN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-/** Metas: se definen en libras enteras. */
+/** Libras enteras: meta diaria y salas. */
 const lbsWhole = (value: number) => Math.round(value).toLocaleString('es-HN');
 const dec = (value: number) => value.toLocaleString('es-HN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const roomPerformance = (room: TvRoom) => room.personasActivas > 0 ? room.librasPorHora / room.personasActivas : 0;
@@ -232,7 +232,7 @@ function RoomsBoard({ rooms, selected, loading }: { rooms: TvRoom[]; selected: s
                 <Box sx={{ width: `${best ? Math.max(4, value / best * 100) : 0}%`, height: '100%', borderRadius: 9, bgcolor: ROOMS_ACCENT.accent, transition: 'width .8s ease' }} />
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 'calc(var(--uw) * .5)', minWidth: 0, whiteSpace: 'nowrap', lineHeight: 1 }}>
-                <Box sx={{ fontSize: fs(3 * Math.min(scale, 1.1), 15), fontWeight: 900, color: INK, letterSpacing: '-.01em' }}>{lbs(room.librasPeladasHoy)}</Box>
+                <Box sx={{ fontSize: fs(3 * Math.min(scale, 1.1), 15), fontWeight: 900, color: INK, letterSpacing: '-.01em' }}>{lbsWhole(room.librasPeladasHoy)}</Box>
                 <Box sx={{ fontSize: fs(1.7 * Math.min(scale, 1), 10), color: MUTED, fontWeight: 700 }}>lbs hoy</Box>
                 <Box sx={{ fontSize: fs(1.7 * Math.min(scale, 1), 10), color: MUTED, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis' }}>· {room.personasActivas} personas</Box>
               </Box>
@@ -248,7 +248,7 @@ function RoomsBoard({ rooms, selected, loading }: { rooms: TvRoom[]; selected: s
       bgcolor: NAVY, color: '#fff', display: 'grid', gridTemplateColumns: 'auto repeat(3, minmax(0, 1fr))', alignItems: 'center', gap: 'calc(var(--uw) * .8)' }}>
       <Box sx={{ fontSize: fs(2.2, 12), fontWeight: 900, letterSpacing: '.06em', textTransform: 'uppercase', opacity: .85 }}>Total</Box>
       {[
-        { value: lbs(totals.libras), label: 'lbs hoy' },
+        { value: lbsWhole(totals.libras), label: 'lbs hoy' },
         { value: totals.personas.toLocaleString('es-HN'), label: 'personas' },
         { value: totals.personas > 0 ? dec(totals.porHora / totals.personas) : '—', label: 'lbs/h por pers.' },
       ].map(item => <Box key={item.label} sx={{ minWidth: 0, textAlign: 'right' }}>
@@ -275,16 +275,16 @@ function GoalPanel({ name, goal, general, loading }: { name: string; goal: TvGoa
     : { color: '#f59e0b', deep: '#b45309', soft: '#fffbeb', text: 'Hay que acelerar' };
   const ring = 2 * Math.PI * 42;
   const stats = [
-    { label: done ? 'Sobre la meta' : 'Faltan', value: `${lbs(done ? goal.libras - target : missing)} lbs` },
-    { label: 'Proyección al cierre', value: `${lbs(projection)} lbs` },
-    { label: 'Ritmo actual', value: `${lbs(goal.librasPorHora)} lbs/h` },
-    { label: 'Ritmo necesario', value: done ? '—' : remainingHours > 0 ? `${lbs(needed)} lbs/h` : 'Jornada cerrada' },
+    { label: done ? 'Sobre la meta' : 'Faltan', value: `${lbsWhole(done ? goal.libras - target : missing)} lbs` },
+    { label: 'Proyección al cierre', value: `${lbsWhole(projection)} lbs` },
+    { label: 'Ritmo actual', value: `${lbsWhole(goal.librasPorHora)} lbs/h` },
+    { label: 'Ritmo necesario', value: done ? '—' : remainingHours > 0 ? `${lbsWhole(needed)} lbs/h` : 'Jornada cerrada' },
   ];
   return <Panel title="Meta diaria" subtitle={general ? 'Planta · suma de las metas de las salas' : `${name} · libras peladas hoy`} accent={target > 0 ? tone.color : '#94a3b8'}>
     {loading ? <Empty text="Cargando…" /> : !target ? <Box sx={{ flex: 1, display: 'grid', placeItems: 'center', textAlign: 'center', px: 'calc(var(--uw) * 1.5)' }}>
       <Box>
         <Box sx={{ fontSize: fs(2, 12), fontWeight: 800, color: MUTED, letterSpacing: '.08em', textTransform: 'uppercase' }}>Libras peladas hoy</Box>
-        <Box sx={{ fontSize: fs(9, 38), fontWeight: 900, lineHeight: 1.05, letterSpacing: '-.03em' }}>{lbs(goal.libras)}</Box>
+        <Box sx={{ fontSize: fs(9, 38), fontWeight: 900, lineHeight: 1.05, letterSpacing: '-.03em' }}>{lbsWhole(goal.libras)}</Box>
         <Box sx={{ mt: 'calc(var(--u) * 2)', fontSize: fs(2.2, 13), color: MUTED, fontWeight: 600 }}>Meta no definida. Se establece en Rankings.</Box>
       </Box>
     </Box> :
@@ -306,7 +306,7 @@ function GoalPanel({ name, goal, general, loading }: { name: string; goal: TvGoa
         </Box>
         <Box sx={{ textAlign: 'center' }}>
           <Box sx={{ fontSize: fs(4.6, 20), fontWeight: 900, lineHeight: 1.05, letterSpacing: '-.02em' }}>
-            {lbs(goal.libras)} <Box component="span" sx={{ color: MUTED, fontWeight: 700, fontSize: '.6em' }}>de {lbsWhole(target)} lbs</Box>
+            {lbsWhole(goal.libras)} <Box component="span" sx={{ color: MUTED, fontWeight: 700, fontSize: '.6em' }}>de {lbsWhole(target)} lbs</Box>
           </Box>
           <Box sx={{ display: 'inline-block', mt: 'calc(var(--u) * .8)', px: 'calc(var(--uw) * .9)', py: 'calc(var(--u) * .45)', borderRadius: 99, bgcolor: tone.soft, color: tone.deep,
             border: `1px solid ${tone.color}55`, fontSize: fs(2.1, 12), fontWeight: 900 }}>{done ? '🎉 ' : ''}{tone.text}</Box>
