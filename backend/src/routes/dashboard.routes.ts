@@ -272,6 +272,7 @@ router.get('/pelado-libras-por-hora', pelado, asyncHandler(async (req, res) => {
 router.get('/pelado-libras-hoy', pelado, asyncHandler(controller.getPeladoLibrasHoy));
 router.get('/pelado-libras-hoy-talla', pelado, asyncHandler(controller.getPeladoLibrasHoyTalla));
 router.get('/pelado-por-sala', pelado, asyncHandler(controller.getPeladoPorSala));
+router.get('/pelado-live', pelado, asyncHandler(controller.getPeladoLive));
 router.get('/pelado-por-sala-diario', pelado, asyncHandler(controller.getPeladoPorSalaDiario));
 router.get('/pelado-preferencia-horas-sala', pelado, asyncHandler(async (_req, res) => {
   const preference = await getUserPreference<{ minHours: number | null }>(res.locals.authUser.id, PEELING_SALA_HOURS_PREFERENCE);

@@ -51,7 +51,10 @@ const PROCESSES = [
 ] as const;
 const ROOMS_ACCENT = { accent: '#10b981', deep: '#047857' };
 
-const lbs = (value: number) => Math.round(value).toLocaleString('es-HN');
+/** Libras con sus dos decimales, como se registran en la báscula. */
+const lbs = (value: number) => value.toLocaleString('es-HN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Metas: se definen en libras enteras. */
+const lbsWhole = (value: number) => Math.round(value).toLocaleString('es-HN');
 const dec = (value: number) => value.toLocaleString('es-HN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const roomPerformance = (room: TvRoom) => room.personasActivas > 0 ? room.librasPorHora / room.personasActivas : 0;
 const roomNumber = (name: string) => Number(name.replace(/\D/g, '')) || 0;
@@ -80,7 +83,8 @@ function useClock() {
 
 export default function RankingsTvBoard({ view = GENERAL_VIEW, pelado, meta, rooms, updatedAt, stale, onLock, lockDisabled, embedded = false, actions, loadingRankings = false, loadingRooms = false }: Props) {
   const now = useClock();
-  const sortedRooms = [...rooms].sort((a, b) => roomPerformance(b) - roomPerformance(a) || roomNumber(a.sala) - roomNumber(b.sala));
+  // Primero la sala con más libras totales hoy.
+  const sortedRooms = [...rooms].sort((a, b) => b.librasPeladasHoy - a.librasPeladasHoy || roomNumber(a.sala) - roomNumber(b.sala));
   const date = now.toLocaleDateString('es-HN', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
   return <Box sx={{
     ...(embedded
@@ -201,15 +205,16 @@ function Leaderboard({ title: heading, subtitle, accent, deep, ranking, loading 
 }
 
 function RoomsBoard({ rooms, selected, loading }: { rooms: TvRoom[]; selected: string | null; loading: boolean }) {
-  const best = rooms[0] ? roomPerformance(rooms[0]) : 0;
+  // La barra compara lbs/h por persona contra la mejor sala, aunque el orden sea por libras.
+  const best = Math.max(0, ...rooms.map(roomPerformance));
   const totals = rooms.reduce((sum, room) => ({ libras: sum.libras + room.librasPeladasHoy, personas: sum.personas + room.personasActivas, porHora: sum.porHora + room.librasPorHora }), { libras: 0, personas: 0, porHora: 0 });
   const scale = rooms.length <= 5 ? 1.2 : rooms.length <= 7 ? 1 : rooms.length <= 9 ? .85 : .72;
-  return <Panel title="Salas" subtitle="Libras por hora por persona · hoy" accent={ROOMS_ACCENT.accent}>
+  return <Panel title="Salas" subtitle="Lbs/h por persona" accent={ROOMS_ACCENT.accent}>
     {loading ? <Empty text="Cargando…" /> : !rooms.length ? <Empty text="Sin actividad de pelado hoy" /> :
       <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateRows: `repeat(${Math.max(rooms.length, 5)}, minmax(0, 1fr))`, gap: `calc(var(--u) * ${.8 * scale})`, px: 'calc(var(--uw) * 1.2)', pt: 'calc(var(--u) * .4)', pb: 'calc(var(--u) * 1.4)' }}>
         {rooms.map((room, index) => {
           const value = roomPerformance(room);
-          const leader = index === 0 && best > 0;
+          const leader = index === 0 && room.librasPeladasHoy > 0;
           const mine = selected !== null && sameRoom(room.sala, selected);
           return <Box key={room.sala} sx={{ minHeight: 0, display: 'flex', alignItems: 'center', gap: 'calc(var(--uw) * .9)', px: 'calc(var(--uw) * .9)', borderRadius: 'calc(var(--u) * 1.4)',
             bgcolor: leader ? '#ecfdf5' : mine ? '#f0f9ff' : '#f6f8fb', border: mine ? `calc(var(--u) * .35) solid #0ea5e9` : `1px solid ${leader ? '#a7f3d0' : 'transparent'}` }}>
@@ -301,7 +306,7 @@ function GoalPanel({ name, goal, general, loading }: { name: string; goal: TvGoa
         </Box>
         <Box sx={{ textAlign: 'center' }}>
           <Box sx={{ fontSize: fs(4.6, 20), fontWeight: 900, lineHeight: 1.05, letterSpacing: '-.02em' }}>
-            {lbs(goal.libras)} <Box component="span" sx={{ color: MUTED, fontWeight: 700, fontSize: '.6em' }}>de {lbs(target)} lbs</Box>
+            {lbs(goal.libras)} <Box component="span" sx={{ color: MUTED, fontWeight: 700, fontSize: '.6em' }}>de {lbsWhole(target)} lbs</Box>
           </Box>
           <Box sx={{ display: 'inline-block', mt: 'calc(var(--u) * .8)', px: 'calc(var(--uw) * .9)', py: 'calc(var(--u) * .45)', borderRadius: 99, bgcolor: tone.soft, color: tone.deep,
             border: `1px solid ${tone.color}55`, fontSize: fs(2.1, 12), fontWeight: 900 }}>{done ? '🎉 ' : ''}{tone.text}</Box>
@@ -313,7 +318,7 @@ function GoalPanel({ name, goal, general, loading }: { name: string; goal: TvGoa
           </Box>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 'calc(var(--u) * .8)', fontSize: fs(1.6, 10), color: MUTED, fontWeight: 700 }}>
             <span>Jornada: {dec(goal.horasTranscurridas)} de {dec(goal.horasJornada)} h</span>
-            {expected > 0 && expected < 1 && <span>▮ esperado a esta hora: {lbs(target * expected)} lbs</span>}
+            {expected > 0 && expected < 1 && <span>▮ esperado a esta hora: {lbsWhole(target * expected)} lbs</span>}
           </Box>
         </Box>
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 'calc(var(--u) * 1)' }}>

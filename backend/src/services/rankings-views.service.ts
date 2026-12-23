@@ -1,4 +1,6 @@
+import sql from 'mssql';
 import { runStbQuery } from './stb.service';
+import { PELADO_INCLUDED_RECORDS, PELADO_SCOPE_JOINS } from './stb.queries';
 import { getEmployeeRankings } from './rankings.service';
 import { getPeladoPorSala } from './dashboard.service';
 import { getPeelingDailyHoursGoal, getRankingsRoomGoals } from './shared-config.service';
@@ -22,6 +24,30 @@ export function minutesNowTegucigalpa(now = new Date()): number {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Tegucigalpa', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
   const value = (type: string) => Number(parts.find(part => part.type === type)?.value ?? 0);
   return value('hour') * 60 + value('minute');
+}
+
+/**
+ * Personas por sala en Rankings: solo quienes tienen 2 o más pesas hoy en esa sala; quien pesó una sola
+ * vez (por ejemplo, en el arranque antes de pasar a otra sala) no cuenta. Es el divisor de las lbs/h por persona.
+ */
+export const RANKINGS_MIN_PESAS = 2;
+export const RANKINGS_PEOPLE_QUERY = `
+SELECT Sala, COUNT(*) AS Personas FROM (
+  SELECT COALESCE(s.NOMBRE_SALA, 'Sin sala') AS Sala, k.ID_EMPLEADO
+  FROM dbo.PES_ASIGNACION_LIBRAS_EMPLEADOS h
+  JOIN dbo.PES_ASIGNACION_LIBRAS_EMPLEADOS_DET d ON d.ID_ASIGNACION_LIBRAS_EMPLEADO = h.ID_ASIGNACION_LIBRAS_EMPLEADO
+  ${PELADO_SCOPE_JOINS}
+  WHERE h.FECHA = @Dia AND ${PELADO_INCLUDED_RECORDS}
+  GROUP BY COALESCE(s.NOMBRE_SALA, 'Sin sala'), k.ID_EMPLEADO
+  HAVING COUNT(*) >= @MinPesas
+) p
+GROUP BY Sala`;
+async function getRoomPeople(dia: string): Promise<Map<string, number>> {
+  const rows = await runStbQuery(RANKINGS_PEOPLE_QUERY, [
+    { name: 'Dia', type: sql.Date, value: dia },
+    { name: 'MinPesas', type: sql.Int, value: RANKINGS_MIN_PESAS },
+  ]);
+  return new Map(rows.map(row => [pickString(row, 'Sala').trim().toUpperCase(), pickNumber(row, 'Personas')]));
 }
 
 const sameRoom = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
@@ -62,14 +88,15 @@ const ranking = (value: RankingResult) => ({ updatedAt: value.updatedAt, totalEm
  */
 function getProductionSnapshot(room: RankingsRoomOption | null, bySala: boolean) {
   const today = staffToday();
-  return withTtlCache(`rankings:snapshot-v3:${room?.id ?? 'general'}:${bySala ? 'sala' : 'todas'}:${today}`, RANKINGS_REFRESH_MS, async () => {
-    const [pelado, rooms] = await Promise.all([
+  return withTtlCache(`rankings:snapshot-v5:${room?.id ?? 'general'}:${bySala ? 'sala' : 'todas'}:${today}`, RANKINGS_REFRESH_MS, async () => {
+    const [pelado, rooms, roomPeople] = await Promise.all([
       getEmployeeRankings('pelado', today, today, bySala ? room!.id : null),
       getPeladoPorSala(null),
+      getRoomPeople(today),
     ]);
     return { pelado: ranking(pelado), rooms: { dia: rooms.dia, actualizado: rooms.actualizado, horasTranscurridas: rooms.horasTranscurridas,
       salas: rooms.salas.map(sala => ({ sala: sala.sala, tallaMasPelada: sala.tallaMasPelada,
-        tallasHoy: (sala.tallasHoy ?? []).map(({ talla, libras }) => ({ talla, libras })), personasActivas: sala.personasActivas,
+        tallasHoy: (sala.tallasHoy ?? []).map(({ talla, libras }) => ({ talla, libras })), personasActivas: roomPeople.get(sala.sala.trim().toUpperCase()) ?? 0,
         librasPeladasHoy: sala.librasPeladasHoy, librasPorHora: sala.librasPorHora, horasTrabajadas: sala.horasTrabajadas })) } };
   });
 }

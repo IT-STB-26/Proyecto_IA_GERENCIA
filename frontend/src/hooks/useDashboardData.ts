@@ -5,6 +5,8 @@ import {
   fetchIqfLive,
   fetchIqfShiftWeek,
   fetchPeladoLibrasHoy,
+  fetchPeladoLive,
+  type PeladoLiveResponse,
   fetchPeladoLibrasHoyTalla,
   fetchPeladoPorSala,
   fetchProcesoResumen,
@@ -172,26 +174,25 @@ export function useIqfLive() {
   return { ...query, refreshNow };
 }
 
-/** Publica tarjetas y salas juntas, únicamente cuando termina toda la actualización. */
+/**
+ * Tarjetas, salas y tallas de pelado en una sola foto del servidor (el total
+ * cuadra con la suma por sala). Usa la caché compartida del servidor y la del
+ * navegador para mostrar al instante; solo «Actualizar» fuerza datos frescos.
+ */
 export function usePeladoLive(minHours: number | null, turno: string) {
-  const load = async () => {
-    // Evita reutilizar los cortes independientes de la caché del servidor.
-    const actividadPromise = fetchPeladoPorSala(true);
-    const [hoy, actividad, salas, tallas] = await Promise.all([
-      fetchPeladoLibrasHoy(true),
-      actividadPromise,
-      minHours === null && !turno ? actividadPromise : fetchPeladoPorSala(true, minHours, turno),
-      fetchPeladoLibrasHoyTalla(true),
-    ]);
-    if ([actividad.dia, salas.dia, tallas.dia].some(dia => dia !== hoy.dia)) {
-      throw new Error('El día de producción cambió durante la actualización. Intenta actualizar nuevamente.');
-    }
-    return { hoy, actividad, salas, tallas };
+  const cacheKey = browserCacheKey(['pelado-live:foto-v1', minHours, turno]);
+  const cached = readBrowserCache<PeladoLiveResponse>(cacheKey, LIVE_REFRESH_INTERVAL_MS);
+  const load = async (refresh: boolean) => {
+    const data = await fetchPeladoLive(refresh, minHours, turno);
+    writeBrowserCache(cacheKey, data);
+    return data;
   };
   return useQuery({
-    queryKey: ['dashboard', 'pelado-live:coordinado-v1', minHours, turno],
-    queryFn: load,
-    meta: manualRefreshMeta(load),
+    queryKey: ['dashboard', 'pelado-live:foto-v1', minHours, turno],
+    queryFn: () => load(false),
+    meta: manualRefreshMeta(() => load(true)),
+    initialData: cached?.data,
+    initialDataUpdatedAt: cached?.updatedAt,
     staleTime: LIVE_REFRESH_INTERVAL_MS,
     refetchInterval: LIVE_REFRESH_INTERVAL_MS,
     refetchIntervalInBackground: true,

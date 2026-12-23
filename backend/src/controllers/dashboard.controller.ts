@@ -271,6 +271,36 @@ export async function getPeladoPorSala(req: Request, res: Response): Promise<voi
   ));
 }
 
+/**
+ * Pelado en vivo en una sola foto: tarjetas, salas (con y sin filtro) y tallas
+ * se leen juntas, así el total de las tarjetas cuadra con la suma por sala, y
+ * la foto queda en caché compartida (con renovación en segundo plano) para que
+ * la página no espere la consulta de salas en cada visita.
+ */
+export async function getPeladoLive(req: Request, res: Response): Promise<void> {
+  const minHours = req.query.minHours === undefined || req.query.minHours === '' ? null : Number(req.query.minHours);
+  if (minHours !== null && (!Number.isFinite(minHours) || minHours < 0 || minHours > 24)) throw new ApiError(400, 'minHours debe estar entre 0 y 24');
+  const turno = req.query.turno ? String(req.query.turno) : undefined;
+  if (turno && !TURN_REGEX.test(turno)) throw new ApiError(400, 'turno debe ser A, B, Turno A o Turno B');
+  res.json(await withTtlCache(
+    JSON.stringify(['pelado-live:foto-v1', minHours, turno ?? '']), LIVE_CACHE_MS,
+    async () => {
+      const actividadPromise = dashboardService.getPeladoPorSala();
+      const [hoy, actividad, salas, tallas] = await Promise.all([
+        dashboardService.getPeladoLibrasHoy(),
+        actividadPromise,
+        minHours === null && !turno ? actividadPromise : dashboardService.getPeladoPorSala(minHours, turno),
+        dashboardService.getPeladoLibrasHoyTalla(),
+      ]);
+      if ([actividad.dia, salas.dia, tallas.dia].some(dia => dia !== hoy.dia)) {
+        throw new ApiError(503, 'El día de producción cambió durante la actualización. Intenta actualizar nuevamente.');
+      }
+      return { hoy, actividad, salas, tallas };
+    },
+    req.query.refresh === 'true',
+  ));
+}
+
 export async function getPeladoPorSalaDiario(req: Request, res: Response): Promise<void> {
   const filters = parseFilters(req);
   const period = parseReportPeriod(req);

@@ -12,6 +12,10 @@ cache.withTtlCache=async(_key,_ttl,load)=>load();
 const config=require('../dist/services/shared-config.service');
 config.getRankingsRoomGoals=async()=>({1:6000,2:2500});
 config.getPeelingDailyHoursGoal=async()=>9;
+// Personas con 2 o más pesas por sala (consulta de Rankings).
+const stb=require('../dist/services/stb.service');
+const stbCalls=[];
+stb.runStbQuery=async(query,params)=>(stbCalls.push({query,params}),[{Sala:'SALA #1 ',Personas:3}]);
 const {getSharedRankingsSnapshot}=require('../dist/services/rankings-sharing.service');
 test('la pantalla pública entrega solo top 10 y columnas visibles, sin IDs, pagos o detalles privados',async()=>{
   const data=await getSharedRankingsSnapshot();
@@ -35,7 +39,9 @@ test('pantalla por sala: antes de 8:30 muestra todas las salas, después solo la
   assert.deepEqual(calls,[['pelado',1]]);
   assert.equal(late.pelado.alcance,'sala');
   assert.deepEqual(late.view,{tipo:'sala',sala:'SALA #1'});
-  assert.deepEqual(late.meta,{metaLibras:6000,libras:100,librasPorHora:12.5,personas:5,horasTranscurridas:8,horasJornada:9});
+  assert.deepEqual(late.meta,{metaLibras:6000,libras:100,librasPorHora:12.5,personas:3,horasTranscurridas:8,horasJornada:9},'solo cuenta quien tiene 2 o más pesas');
+  assert.equal(late.rooms.salas[0].personasActivas,3);
+  assert.equal(early.rooms.salas[0].personasActivas,3,'la regla aplica todo el día');
   assert.equal('descabezado' in late,false);
   const general=await getRankingsSnapshot(null,new Date('2026-12-23T15:00:00Z'));
   assert.equal(general.pelado.alcance,'todas');
@@ -68,4 +74,14 @@ test('Producción en tiempo real en el televisor: solo indicadores visibles, sin
   assert.deepEqual(data.produccion.iqf.data.lineas,[{linea:'IQF 1 (A)',libras:7,librasPorHora:1}]);
   const serialized=JSON.stringify(data);
   for(const excluded of ['pagoAcumuladoHoy','employeeId','privateSalary','turnos','personasDia','librasUltimos30Min'])assert.ok(!serialized.includes(excluded),excluded);
+});
+
+test('personas de Rankings: 2 o más pesas en la sala, del día y con parámetros',()=>{
+  const {RANKINGS_PEOPLE_QUERY,RANKINGS_MIN_PESAS}=require('../dist/services/rankings-views.service');
+  assert.equal(RANKINGS_MIN_PESAS,2);
+  assert.match(RANKINGS_PEOPLE_QUERY,/GROUP BY COALESCE\(s\.NOMBRE_SALA, 'Sin sala'\), k\.ID_EMPLEADO/);
+  assert.match(RANKINGS_PEOPLE_QUERY,/HAVING COUNT\(\*\) >= @MinPesas/);
+  assert.doesNotMatch(RANKINGS_PEOPLE_QUERY,/d\.HORA/);
+  assert.ok(stbCalls.some(call=>call.params.some(param=>param.name==='MinPesas'&&param.value===2)));
+  assert.match(RANKINGS_PEOPLE_QUERY,/h\.FECHA = @Dia/);
 });

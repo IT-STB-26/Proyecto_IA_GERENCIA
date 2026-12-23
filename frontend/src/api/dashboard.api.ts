@@ -47,6 +47,21 @@ export async function fetchPeladoLibrasHoyTalla(
   return data;
 }
 
+export interface PeladoLiveResponse {
+  hoy: PeladoLibrasHoyResponse;
+  actividad: PeladoPorSalaResponse;
+  salas: PeladoPorSalaResponse;
+  tallas: PeladoLibrasHoyTallaResponse;
+}
+
+/** Tarjetas, salas y tallas de pelado en una misma foto del servidor. */
+export async function fetchPeladoLive(refresh = false, minHours: number | null = null, turno = ''): Promise<PeladoLiveResponse> {
+  const { data } = await apiClient.get<PeladoLiveResponse>('/dashboard/pelado-live', {
+    params: { refresh: refresh ? 'true' : undefined, minHours: minHours ?? undefined, turno: turno || undefined },
+  });
+  return data;
+}
+
 export async function fetchPeladoPorSala(refresh = false, minHours: number | null = null, turno = ''): Promise<PeladoPorSalaResponse> {
   const { data } = await apiClient.get<PeladoPorSalaResponse>('/dashboard/pelado-por-sala', {
     params: { refresh: refresh ? 'true' : undefined, minHours: minHours ?? undefined, turno: turno || undefined },
