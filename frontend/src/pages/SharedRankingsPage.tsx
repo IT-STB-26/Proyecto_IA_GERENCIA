@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
 import axios, { isAxiosError } from 'axios';
-import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
-import type { Ranking } from './RankingsPage';
-import RankingsTvBoard, { type TvRoom } from '../components/reports/RankingsTvBoard';
+import type { RankingsSnapshot } from './RankingsPage';
+import { ProductionLiveBoard } from './ProduccionTiempoRealPage';
+import type { ProduccionTiempoRealResponse } from '../types';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import RankingsTvBoard, { EMPTY_GOAL, GENERAL_VIEW } from '../components/reports/RankingsTvBoard';
 import { apiClient } from '../api/client';
-import type { PeladoPorSalaResponse } from '../types';
 
 const api=axios.create({baseURL:`${String(apiClient.defaults.baseURL ?? '/api').replace(/\/$/,'')}/shared/rankings`,withCredentials:true,timeout:60_000});
 const SLUG=/^[A-HJ-NP-Z2-9]{6}$/;
 // Mayúsculas y guion automático: K7MP3XQ9 → K7MP-3XQ9 (el servidor acepta ambos).
+// El servidor indica qué tablero corresponde al enlace. Producción llega recortada a los indicadores visibles.
+type Snapshot=({pantalla?:'rankings'}&RankingsSnapshot)|{pantalla:'produccion';produccion:ProduccionTiempoRealResponse};
 const formatCode=(raw:string)=>{const c=raw.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);return c.length>4?`${c.slice(0,4)}-${c.slice(4)}`:c;};
-type PublicRoom=TvRoom;
-interface Snapshot {pelado:Ranking;descabezado:Ranking;rooms:Pick<PeladoPorSalaResponse,'dia'|'actualizado'|'horasTranscurridas'>&{salas:PublicRoom[]}}
 
 export default function SharedRankingsPage() {
   const parts=window.location.pathname.split('/').filter(Boolean);
@@ -50,7 +52,7 @@ export default function SharedRankingsPage() {
       <Stack spacing={3.5} alignItems="center" textAlign="center">
         <Box component="img" src="/images/logo-esf.png" alt="" sx={{height:84}}/>
         <Box>
-          <Typography sx={{fontSize:{xs:30,sm:42},fontWeight:900,letterSpacing:'-.02em',lineHeight:1.1}}>Rankings de producción</Typography>
+          <Typography sx={{fontSize:{xs:30,sm:42},fontWeight:900,letterSpacing:'-.02em',lineHeight:1.1}}>Pantalla de producción</Typography>
           <Typography sx={{mt:1.5,fontSize:{xs:17,sm:22},color:'#64748b'}}>Escribe el código para activar esta pantalla</Typography>
         </Box>
         {error&&<Alert severity="error" sx={{width:'100%',fontSize:18,textAlign:'left'}}>{error}</Alert>}
@@ -70,9 +72,14 @@ export default function SharedRankingsPage() {
     {query.isError?<Stack spacing={2} alignItems="center"><Alert severity="error" sx={{fontSize:20}}>No se pudo cargar esta pantalla.</Alert><Button variant="contained" size="large" onClick={()=>void query.refetch()}>Reintentar</Button></Stack>:<CircularProgress size={64} sx={{color:'#fff'}}/>}
   </Box>;
   const data=query.data;
+  if(data.pantalla==='produccion')return <>
+    {error&&<Alert severity="error" sx={{position:'fixed',top:16,left:'50%',transform:'translateX(-50%)',zIndex:10,fontSize:18}}>{error}</Alert>}
+    <ProductionLiveBoard tv data={data.produccion} isLoading={false} isError={query.isError&&!unauthorized} error={query.error} dataUpdatedAt={query.dataUpdatedAt} isFetching={query.isFetching}
+      actions={<Tooltip title="Bloquear pantalla (pedirá un código nuevo)"><span><IconButton aria-label="Bloquear pantalla" size="small" disabled={busy} onClick={()=>void lock()} sx={{color:'#cbd5e1','&:hover':{color:'#475569'}}}><LockOutlinedIcon fontSize="small"/></IconButton></span></Tooltip>}/>
+  </>;
   return <>
     {error&&<Alert severity="error" sx={{position:'fixed',top:16,left:'50%',transform:'translateX(-50%)',zIndex:10,fontSize:18}}>{error}</Alert>}
-    <RankingsTvBoard pelado={data.pelado} descabezado={data.descabezado} rooms={data.rooms.salas} updatedAt={query.dataUpdatedAt}
+    <RankingsTvBoard view={data.view??GENERAL_VIEW} pelado={data.pelado} meta={data.meta??EMPTY_GOAL} rooms={data.rooms.salas} updatedAt={query.dataUpdatedAt}
       stale={query.isError&&!unauthorized} onLock={()=>void lock()} lockDisabled={busy}/>
   </>;
 }

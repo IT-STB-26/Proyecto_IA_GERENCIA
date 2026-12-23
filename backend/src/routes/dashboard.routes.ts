@@ -13,7 +13,7 @@ import * as procesos from '../controllers/procesos.controller';
 import { asyncHandler } from '../middleware/errorHandler';
 import { requirePermission } from '../middleware/sessionAuth';
 import { getUserPreference, saveUserPreference } from '../services/user-preferences.service';
-import { getIqfClientOrder, saveIqfClientOrder, getPeelingDailyHoursGoal, getPeelingMonthlyHoursGoal, getPeelingMonthlyGoal, savePeelingMonthlyGoal, getPeelingDailyGoal, savePeelingDailyGoal, getClassifiedSizeOrder, getClassifiedSizes, saveClassifiedSizeOrder } from '../services/shared-config.service';
+import { getIqfClientOrder, saveIqfClientOrder, getPeelingDailyHoursGoal, getPeelingMonthlyHoursGoal, getPeelingMonthlyGoal, savePeelingMonthlyGoal, getPeelingDailyGoal, savePeelingDailyGoal, saveRankingsRoomGoal, getClassifiedSizeOrder, getClassifiedSizes, saveClassifiedSizeOrder } from '../services/shared-config.service';
 
 import { getPeladoWorkdays, getPeladoPorEstiloDia, getPeladoPorEstilo } from '../services/dashboard.service';
 
@@ -21,6 +21,7 @@ import { getCachedProcessSummary } from '../services/process-summary.service';
 import { getProductionLive } from '../services/production-live.service';
 
 import { getEmployeeRankings } from '../services/rankings.service';
+import { getRankingsRoomGoalsView, getRankingsRoomOptions, getRankingsSnapshot, resolveRankingsRoom } from '../services/rankings-views.service';
 
 const router = Router();
 router.get('/enfermeria/dashboard', (_req, res, next) => {
@@ -60,6 +61,26 @@ router.get('/reportes-ejecutivos/detalle', requirePermission('reportes_ejecutivo
   const { fechaInicial, fechaFinal } = executiveReportDates(req.query.fechaInicial, req.query.fechaFinal, staffToday());
   const scope = executiveDetailScope(req.query);
   res.json(await getExecutiveDetail(fechaInicial, fechaFinal, scope, req.query.refresh === 'true'));
+}));
+// Vista de televisor (general o por sala) tal como la verá la pantalla compartida.
+router.get('/rankings/vistas', requirePermission('rankings'), asyncHandler(async (_req, res) => {
+  res.json({ salas: await getRankingsRoomOptions() });
+}));
+router.get('/rankings/vista', requirePermission('rankings'), asyncHandler(async (req, res) => {
+  res.json(await getRankingsSnapshot(await resolveRankingsRoom(req.query.sala)));
+}));
+// Meta diaria de libras por sala: la ven todos los de Rankings; solo la cambia quien tiene el permiso.
+router.get('/rankings/metas', requirePermission('rankings'), asyncHandler(async (_req, res) => {
+  res.json(await getRankingsRoomGoalsView());
+}));
+router.put('/rankings/metas/:salaId', requirePermission('rankings'), requirePermission('definir_metas_rankings'), asyncHandler(async (req, res) => {
+  const room = await resolveRankingsRoom(req.params.salaId);
+  const goal: unknown = req.body?.metaLibras;
+  if (goal !== null && (typeof goal !== 'number' || !Number.isFinite(goal) || goal <= 0 || goal > 10_000_000)) {
+    res.status(400).json({ error: 'La meta debe ser mayor que cero y no superar 10,000,000 lbs.' }); return;
+  }
+  await saveRankingsRoomGoal(room!.id, goal === null ? null : Math.round(goal));
+  res.json(await getRankingsRoomGoalsView());
 }));
 router.get('/rankings/pelado/salas', requirePermission('rankings'), asyncHandler(controller.getPeladoPorSala));
 router.get('/rankings/:process', requirePermission('rankings'), asyncHandler(async (req, res) => {

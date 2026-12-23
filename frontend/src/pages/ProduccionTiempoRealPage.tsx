@@ -11,7 +11,9 @@ import ContentCutOutlinedIcon from '@mui/icons-material/ContentCutOutlined';
 import AcUnitOutlinedIcon from '@mui/icons-material/AcUnitOutlined';
 import MonitorHeartOutlinedIcon from '@mui/icons-material/MonitorHeartOutlined';
 import { PRODUCTION_LIVE_INTERVAL_MS, useProduccionTiempoReal } from '../hooks/useDashboardData';
-import { LiveSection, ValueFormat } from '../types';
+import { LiveSection, ProduccionTiempoRealResponse, ValueFormat } from '../types';
+import ShareOutlinedIcon from '@mui/icons-material/ShareOutlined';
+import RankingsShareDialog from '../components/reports/RankingsShareDialog';
 import { formatPeriodo, formatValue } from '../utils/format';
 import { selectIqfLines } from '../utils/iqfLiveLines';
 
@@ -225,8 +227,11 @@ function ProductionLineSettings({ area = 'clasificado' }: { area?: 'clasificado'
   </>;
 }
 
-/** Ajusta el tablero completo al espacio disponible sin recortar indicadores. */
-function FitProductionViewport({ children }: { children: ReactNode }) {
+/**
+ * Ajusta el tablero completo al espacio disponible sin recortar indicadores.
+ * Con `designWidth` (televisor) dibuja a ese ancho y amplía hasta llenar la pantalla.
+ */
+function FitProductionViewport({ children, designWidth }: { children: ReactNode; designWidth?: number }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState({ width: 1000, scale: 1 });
@@ -235,8 +240,9 @@ function FitProductionViewport({ children }: { children: ReactNode }) {
     const content = contentRef.current;
     if (!viewport || !content) return;
     const fit = () => {
-      const width = Math.max(800, viewport.clientWidth);
-      const scale = Math.min(1, viewport.clientWidth / width, viewport.clientHeight / Math.max(1, content.offsetHeight));
+      const width = designWidth ?? Math.max(800, viewport.clientWidth);
+      const fitHeight = viewport.clientHeight / Math.max(1, content.offsetHeight);
+      const scale = designWidth ? Math.min(viewport.clientWidth / width, fitHeight) : Math.min(1, viewport.clientWidth / width, fitHeight);
       setLayout(previous => previous.width === width && Math.abs(previous.scale - scale) < 0.001 ? previous : { width, scale });
     };
     const observer = new ResizeObserver(fit);
@@ -244,7 +250,7 @@ function FitProductionViewport({ children }: { children: ReactNode }) {
     observer.observe(content);
     fit();
     return () => observer.disconnect();
-  }, []);
+  }, [designWidth]);
   return <Box ref={viewportRef} sx={{ height: '100%', width: '100%', position: 'relative', overflow: 'hidden' }}>
     <Box ref={contentRef} sx={{ position: 'absolute', top: 0, left: '50%', width: layout.width,
       transform: `translateX(-50%) scale(${layout.scale})`, transformOrigin: 'top center' }}>
@@ -253,13 +259,37 @@ function FitProductionViewport({ children }: { children: ReactNode }) {
   </Box>;
 }
 
-export default function ProduccionTiempoRealPage({ canAssignLines = false }: { canAssignLines?: boolean }) {
+export default function ProduccionTiempoRealPage({ canAssignLines = false, canShare = false, userId = '' }: { canAssignLines?: boolean; canShare?: boolean; userId?: string }) {
   const { data, isLoading, isError, error, dataUpdatedAt, isFetching } = useProduccionTiempoReal();
+  const [shareOpen, setShareOpen] = useState(false);
+  return <>
+    <ProductionLiveBoard data={data} isLoading={isLoading} isError={isError} error={error} dataUpdatedAt={dataUpdatedAt} isFetching={isFetching} canAssignLines={canAssignLines}
+      actions={canShare && <Button size="small" variant="outlined" startIcon={<ShareOutlinedIcon />} onClick={() => setShareOpen(true)} sx={{ textTransform: 'none', fontWeight: 700, py: 0.25 }}>Compartir pantalla</Button>} />
+    {canShare && <RankingsShareDialog screen="produccion" open={shareOpen} onClose={() => setShareOpen(false)} userId={userId} />}
+  </>;
+}
+
+interface ProductionLiveBoardProps {
+  data?: ProduccionTiempoRealResponse;
+  isLoading: boolean;
+  isError: boolean;
+  error?: unknown;
+  dataUpdatedAt: number;
+  isFetching: boolean;
+  canAssignLines?: boolean;
+  /** Botones al final de la barra superior (Compartir pantalla, bloquear televisor). */
+  actions?: ReactNode;
+  /** Pantalla completa de televisor: ocupa todo el alto y amplía el tablero. */
+  tv?: boolean;
+}
+
+/** Tablero de Producción en tiempo real; lo usan la página del dashboard y el enlace de televisor. */
+export function ProductionLiveBoard({ data, isLoading, isError, error, dataUpdatedAt, isFetching, canAssignLines = false, actions, tv = false }: ProductionLiveBoardProps) {
   const stale = Boolean(dataUpdatedAt) && Date.now() - dataUpdatedAt > STALE_AFTER_MS && isError;
   const dia = data?.descabezado.ok ? data.descabezado.data.dia : undefined;
 
-  return (
-    <FitProductionViewport>
+  const board = (
+    <FitProductionViewport designWidth={tv ? 1440 : undefined}>
     <Stack spacing={1} sx={{ pb: 0.5 }}>
       <Paper elevation={0} sx={{ px: { xs: 1.5, sm: 2 }, py: 1.25, border: 1, borderColor: 'divider', flexShrink: 0 }}>
         <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
@@ -272,6 +302,7 @@ export default function ProduccionTiempoRealPage({ canAssignLines = false }: { c
             {dia ? `${formatPeriodo(dia)} · ` : ''}actualiza cada {PRODUCTION_LIVE_INTERVAL_MS / 1000} s
             {data?.actualizado ? ` · última actualización ${hora(data.actualizado)}` : ''}
           </Typography>
+          {actions}
         </Stack>
       </Paper>
 
@@ -426,4 +457,5 @@ export default function ProduccionTiempoRealPage({ canAssignLines = false }: { c
     </Stack>
     </FitProductionViewport>
   );
+  return tv ? <Box sx={{ height: '100dvh', width: '100vw', p: 1.5, boxSizing: 'border-box', bgcolor: '#f3f6fa', overflow: 'hidden' }}>{board}</Box> : board;
 }

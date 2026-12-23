@@ -166,3 +166,43 @@ export async function getIqfLineAssignments(): Promise<Record<string, number>> {
 export async function saveIqfLineAssignments(mapping: Record<string, number>): Promise<void> {
   await saveSharedOrder('iqf.lineas-equipos', Object.entries(mapping).map(([id, equipment]) => `${id}:${equipment}`));
 }
+
+const RANKINGS_ROOM_GOALS = 'rankings.metas-salas';
+
+/** Meta diaria de libras peladas por sala (PES_SALAS.ID_SALA → libras). Vale todos los días hasta que se cambie. */
+export async function getRankingsRoomGoals(): Promise<Record<number, number>> {
+  const result = await (await getAuthPool()).request()
+    .input('key', sql.NVarChar(80), RANKINGS_ROOM_GOALS)
+    .query<{ valor: string }>('SELECT valor FROM dbo.dashboard_configuracion_compartida WHERE clave = @key');
+  const value: unknown = result.recordset[0]?.valor ? JSON.parse(result.recordset[0].valor) : {};
+  const goals: Record<number, number> = {};
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    for (const [id, goal] of Object.entries(value)) {
+      if (/^\d+$/.test(id) && typeof goal === 'number' && Number.isFinite(goal) && goal > 0) goals[Number(id)] = goal;
+    }
+  }
+  return goals;
+}
+
+/** Cambia solo la meta de una sala (null la quita); bloquea la fila para no pisar cambios simultáneos de otras salas. */
+export async function saveRankingsRoomGoal(salaId: number, goal: number | null): Promise<void> {
+  if (!Number.isInteger(salaId) || salaId <= 0) throw new Error('Sala no válida.');
+  const pool = await getAuthPool();
+  const tx = new sql.Transaction(pool);
+  await tx.begin();
+  try {
+    const current = await new sql.Request(tx).input('key', sql.NVarChar(80), RANKINGS_ROOM_GOALS)
+      .query<{ valor: string }>('SELECT valor FROM dbo.dashboard_configuracion_compartida WITH (UPDLOCK, HOLDLOCK) WHERE clave = @key');
+    const parsed: unknown = current.recordset[0]?.valor ? JSON.parse(current.recordset[0].valor) : {};
+    const goals: Record<string, number> = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? { ...parsed as Record<string, number> } : {};
+    if (goal === null) delete goals[String(salaId)]; else goals[String(salaId)] = goal;
+    await new sql.Request(tx).input('key', sql.NVarChar(80), RANKINGS_ROOM_GOALS)
+      .input('value', sql.NVarChar(sql.MAX), JSON.stringify(goals)).query(`
+        UPDATE dbo.dashboard_configuracion_compartida SET valor = @value, actualizado_en = SYSUTCDATETIME() WHERE clave = @key;
+        IF @@ROWCOUNT = 0 INSERT dbo.dashboard_configuracion_compartida (clave, valor) VALUES (@key, @value);`);
+    await tx.commit();
+  } catch (error) {
+    await tx.rollback().catch(() => undefined);
+    throw error;
+  }
+}

@@ -6,7 +6,7 @@ La pantalla compartida es de lectura, solo para los top 10 de Pelado y Descabeza
 
 1. Publicar frontend y backend nuevos. El dominio público aprobado es `https://gerencia.esfseafood.com`; la API desplegada utiliza `https://api.esfseafood.com/api` (o `/api` con el proxy Docker).
 2. Definir en backend `RANKINGS_SHARE_ORIGIN=https://gerencia.esfseafood.com`. No se usa el encabezado Host del visitante para generar enlaces. Mantener el dominio web en `CORS_ORIGIN` si API y web tienen orígenes distintos, con credenciales habilitadas y sin comodines.
-3. Ejecutar `npm run migrate` en backend (versiones 22 a 25; la 24 añade el enlace corto y la 25 hace que los enlaces no dependan de quien los creó). La migración solo añade tablas de enlaces y dispositivos a la base de autenticación. En el entorno local de este proyecto ya se aplicó la versión 22; no se creó ningún enlace real.
+3. Ejecutar `npm run migrate` en backend (versiones 22 a 26; la 24 añade el enlace corto, la 25 hace que los enlaces no dependan de quien los creó y la 26 guarda la sala que muestra cada pantalla). La migración solo añade tablas de enlaces y dispositivos a la base de autenticación. En el entorno local de este proyecto ya se aplicó la versión 22; no se creó ningún enlace real.
 4. Publicar mediante HTTPS tanto el dominio web como el de API y redirigir HTTP a HTTPS. Los dos dominios pertenecen al mismo sitio `esfseafood.com`, necesario para sus cookies SameSite=Strict. No trasladar la API a un dominio de terceros sin revisar esta arquitectura.
 5. En el sitio estático de Render, añadir la regla Rewrite `/*` → `/index.html` (al final de la lista). El enlace vive en la raíz (`/K7MP3X`); la aplicación lo reconoce, no consulta la sesión normal y aplica su política de contenido restringida.
 6. Excluir `/api/shared/rankings/*` y `/api/rankings-shares*` de cualquier caché CDN; conservar el `private, no-store` que devuelve la API.
@@ -41,3 +41,22 @@ Revocar invalida todo el enlace. Los enlaces son del equipo: si quien lo creó p
 Referencia: [OWASP REST Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html).
 
 Validación: `npm run build` en ambas carpetas; desde backend, `RANKINGS_SHARING_SQL_TEST=true node --test tests/rankings-sharing*.test.cjs tests/rankings-room-activity.test.cjs tests/rankings.test.cjs`. La prueba SQL utiliza una transacción y revierte usuarios y enlaces de prueba.
+
+## Pantallas por sala
+
+Al crear un enlace se elige qué muestra: **General** (toda la planta) o una sala del catálogo `PES_SALAS` de STB. La sala queda fija en el enlace (columnas `sala_id`, `sala_nombre`); el televisor no puede cambiarla. Los enlaces creados antes siguen siendo generales.
+
+Columnas de cada pantalla:
+- **Pelado**: top 10 del día. En la pantalla de una sala, antes de las 8:30 a. m. (Tegucigalpa) muestra a todas las salas y desde las 8:30 solo a esa sala. La general siempre muestra todas.
+- **Meta diaria**: avance de libras peladas contra la meta de la sala (la general suma las metas de todas las salas): porcentaje, avance esperado según la hora de la jornada (meta de horas diarias de Pelado), faltante, proyección al cierre, ritmo actual y ritmo necesario.
+- **Salas**: libras por hora por persona de cada sala, con totales.
+
+Las metas se definen en Rankings → «Metas por sala» con el permiso `definir_metas_rankings` (Usuarios → Rankings → Definir metas diarias por sala). Se guardan en `dashboard_configuracion_compartida` con la clave `rankings.metas-salas`, valen todos los días hasta que se cambien y se ven en los televisores en el siguiente refresco.
+En Rankings autenticado, el filtro «Vista de TV» muestra exactamente lo que verá cada pantalla (`GET /api/dashboard/rankings/vista?sala=ID`).
+
+## Producción en tiempo real en televisor
+
+El mismo mecanismo (enlace corto en la raíz, código de 24 horas, televisor recordado, revocación) sirve para Producción en tiempo real.
+- Migración 27: columna `pantalla` (`rankings` | `produccion`) en `dashboard_rankings_enlaces`; los enlaces existentes quedan como `rankings`.
+- Gestión en `/api/production-shares`, con el permiso `generar_codigos_produccion` (Usuarios → Producción en tiempo real → Generar códigos de acceso para televisor) además de `produccion_tiempo_real`. Cada pantalla tiene su propia lista: el permiso de Rankings no ve, crea ni revoca enlaces de Producción, ni al revés.
+- El televisor recibe solo los indicadores que dibuja la página (libras, ritmos, personas por sala/máquina/IQF y meta), sin pagos, empleados ni turnos.

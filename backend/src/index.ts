@@ -1,4 +1,4 @@
-import { rankingsSharesManagementRouter, sharedRankingsRouter } from './routes/rankings-sharing.routes';
+import { productionSharesManagementRouter, rankingsSharesManagementRouter, sharedRankingsRouter } from './routes/rankings-sharing.routes';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -115,6 +115,7 @@ app.use('/api/powerbi', sessionAuth, userLimiter, changedPasswordAuth, requirePe
 app.use('/api/rendimientos', sessionAuth, userLimiter, changedPasswordAuth, requirePermission('rendimientos'), rendimientosRoutes);
 app.use('/api/prestamos', sessionAuth, userLimiter, changedPasswordAuth, requirePermission('prestamos'), prestamosRoutes);
 app.use('/api/rankings-shares', sessionAuth, userLimiter, changedPasswordAuth, rankingsSharesManagementRouter);
+app.use('/api/production-shares', sessionAuth, userLimiter, changedPasswordAuth, productionSharesManagementRouter);
 app.use('/api/dashboard', sessionAuth, userLimiter, changedPasswordAuth, dashboardRoutes);
 app.use('/api/ai', sessionAuth, userLimiter, changedPasswordAuth, requirePermission('asistente_ia'), aiLimiter, aiRoutes);
 

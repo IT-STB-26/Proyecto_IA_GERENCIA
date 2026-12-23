@@ -1,0 +1,86 @@
+import { runStbQuery } from './stb.service';
+import { getEmployeeRankings } from './rankings.service';
+import { getPeladoPorSala } from './dashboard.service';
+import { getPeelingDailyHoursGoal, getRankingsRoomGoals } from './shared-config.service';
+import { staffToday } from './production-staff.service';
+import { withTtlCache } from '../utils/ttlCache';
+import { ApiError } from '../middleware/errorHandler';
+import { pickNumber, pickString } from '../utils/rows';
+
+/**
+ * Vistas de Rankings por televisor: la general (todas las salas) o la de una sala de PES_SALAS.
+ * Columnas: Pelado (top 10), Meta diaria y Salas.
+ */
+export interface RankingsRoomOption { id: number; nombre: string }
+export type RankingsView = { tipo: 'general'; sala: null } | { tipo: 'sala'; sala: string };
+
+/** Antes de esta hora (Tegucigalpa) el ranking de una sala muestra a todas las salas: aún no hay datos suficientes. */
+export const ROOM_RANKING_FROM_MINUTES = 8 * 60 + 30;
+export function minutesNowTegucigalpa(now = new Date()): number {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Tegucigalpa', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+  const value = (type: string) => Number(parts.find(part => part.type === type)?.value ?? 0);
+  return value('hour') * 60 + value('minute');
+}
+
+const sameRoom = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
+
+export function getRankingsRoomOptions(): Promise<RankingsRoomOption[]> {
+  return withTtlCache('rankings:salas-catalogo-v2', 10 * 60_000, async () => {
+    const rows = await runStbQuery(`SELECT ID_SALA, LTRIM(RTRIM(NOMBRE_SALA)) AS NOMBRE_SALA FROM dbo.PES_SALAS
+      WHERE NULLIF(LTRIM(RTRIM(NOMBRE_SALA)), '') IS NOT NULL`, []);
+    return rows.map(row => ({ id: pickNumber(row, 'ID_SALA'), nombre: pickString(row, 'NOMBRE_SALA') }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+  });
+}
+
+/** Convierte el parámetro recibido en una sala del catálogo; vacío = vista general. */
+export async function resolveRankingsRoom(raw: unknown): Promise<RankingsRoomOption | null> {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const id = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d{1,6}$/.test(raw) ? Number(raw) : NaN;
+  const room = Number.isInteger(id) ? (await getRankingsRoomOptions()).find(option => option.id === id) : undefined;
+  if (!room) throw new ApiError(400, 'Sala no válida.');
+  return room;
+}
+
+/** Catálogo de salas con su meta diaria, para la pantalla de configuración. */
+export async function getRankingsRoomGoalsView() {
+  const [rooms, goals] = await Promise.all([getRankingsRoomOptions(), getRankingsRoomGoals()]);
+  return { salas: rooms.map(room => ({ ...room, metaLibras: goals[room.id] ?? null })) };
+}
+
+type RankingResult = Awaited<ReturnType<typeof getEmployeeRankings>>;
+// Proyección explícita: no identificadores internos, pagos, detalle de empleados ni otros módulos.
+const ranking = (value: RankingResult) => ({ updatedAt: value.updatedAt, totalEmployees: value.totalEmployees,
+  employees: value.employees.slice(0, 10).map(({ position, name, pounds }) => ({ position, name, pounds })) });
+
+/** Datos de producción (STB) en caché corta; la meta se lee aparte para que un cambio se vea de inmediato. */
+function getProductionSnapshot(room: RankingsRoomOption | null, bySala: boolean) {
+  const today = staffToday();
+  return withTtlCache(`rankings:snapshot-v3:${room?.id ?? 'general'}:${bySala ? 'sala' : 'todas'}:${today}`, 2 * 60_000, async () => {
+    const [pelado, rooms] = await Promise.all([
+      getEmployeeRankings('pelado', today, today, bySala ? room!.id : null),
+      getPeladoPorSala(null),
+    ]);
+    return { pelado: ranking(pelado), rooms: { dia: rooms.dia, actualizado: rooms.actualizado, horasTranscurridas: rooms.horasTranscurridas,
+      salas: rooms.salas.map(sala => ({ sala: sala.sala, tallaMasPelada: sala.tallaMasPelada,
+        tallasHoy: (sala.tallasHoy ?? []).map(({ talla, libras }) => ({ talla, libras })), personasActivas: sala.personasActivas,
+        librasPeladasHoy: sala.librasPeladasHoy, librasPorHora: sala.librasPorHora, horasTrabajadas: sala.horasTrabajadas })) } };
+  });
+}
+
+export async function getRankingsSnapshot(room: RankingsRoomOption | null = null, now = new Date()) {
+  const bySala = room !== null && minutesNowTegucigalpa(now) >= ROOM_RANKING_FROM_MINUTES;
+  const [production, goals, horasJornada] = await Promise.all([getProductionSnapshot(room, bySala), getRankingsRoomGoals(), getPeelingDailyHoursGoal()]);
+  const salas = production.rooms.salas;
+  const scoped = room ? salas.filter(sala => sameRoom(sala.sala, room.nombre)) : salas;
+  const goalValues = room ? (goals[room.id] ? [goals[room.id]] : []) : Object.values(goals);
+  const view: RankingsView = room ? { tipo: 'sala', sala: room.nombre } : { tipo: 'general', sala: null };
+  return { view,
+    pelado: { ...production.pelado, alcance: bySala ? 'sala' as const : 'todas' as const },
+    meta: { metaLibras: goalValues.length ? goalValues.reduce((sum, value) => sum + value, 0) : null,
+      libras: scoped.reduce((sum, sala) => sum + sala.librasPeladasHoy, 0),
+      librasPorHora: scoped.reduce((sum, sala) => sum + sala.librasPorHora, 0),
+      personas: scoped.reduce((sum, sala) => sum + sala.personasActivas, 0),
+      horasTranscurridas: production.rooms.horasTranscurridas, horasJornada },
+    rooms: production.rooms };
+}

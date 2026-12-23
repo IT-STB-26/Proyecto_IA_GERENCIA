@@ -11,9 +11,17 @@ import type { PeladoSalaRow } from '../../types';
  * en pantallas angostas se apila y permite desplazarse.
  */
 export type TvRoom = Pick<PeladoSalaRow, 'sala' | 'tallaMasPelada' | 'tallasHoy' | 'personasActivas' | 'librasPeladasHoy' | 'librasPorHora' | 'horasTrabajadas'>;
+/** general: toda la planta. sala: la pantalla de una sala. */
+export type TvView = { tipo: 'general'; sala: null } | { tipo: 'sala'; sala: string };
+export const GENERAL_VIEW: TvView = { tipo: 'general', sala: null };
+/** Avance del día contra la meta de la sala (o la suma de metas en la vista general). */
+export interface TvGoal { metaLibras: number | null; libras: number; librasPorHora: number; personas: number; horasTranscurridas: number; horasJornada: number }
+export const EMPTY_GOAL: TvGoal = { metaLibras: null, libras: 0, librasPorHora: 0, personas: 0, horasTranscurridas: 0, horasJornada: 0 };
 interface Props {
-  pelado: Ranking;
-  descabezado: Ranking;
+  view?: TvView;
+  /** `alcance` todas: ranking de todas las salas (antes de las 8:30 o vista general). */
+  pelado: Ranking & { alcance?: 'todas' | 'sala' };
+  meta: TvGoal;
   rooms: TvRoom[];
   updatedAt: number;
   stale: boolean;
@@ -61,6 +69,7 @@ function shortName(full: string) {
 /** Nombre completo en formato título: «SILBIA MARGARITA LOPEZ» → «Silbia Margarita Lopez». */
 const fullName = (full: string) => full.trim().split(/\s+/).map(word => CONNECTORS.has(word.toUpperCase()) ? word.toLowerCase() : title(word)).join(' ');
 const initials = (full: string) => shortName(full).split(' ').map(word => word.charAt(0)).join('').slice(0, 2);
+const sameRoom = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
 const roomLabel = (name: string) => name.split(/\s+/).map(word => /\d/.test(word) ? word : title(word)).join(' ');
 
 function useClock() {
@@ -69,9 +78,8 @@ function useClock() {
   return now;
 }
 
-export default function RankingsTvBoard({ pelado, descabezado, rooms, updatedAt, stale, onLock, lockDisabled, embedded = false, actions, loadingRankings = false, loadingRooms = false }: Props) {
+export default function RankingsTvBoard({ view = GENERAL_VIEW, pelado, meta, rooms, updatedAt, stale, onLock, lockDisabled, embedded = false, actions, loadingRankings = false, loadingRooms = false }: Props) {
   const now = useClock();
-  const rankings = { pelado, descabezado };
   const sortedRooms = [...rooms].sort((a, b) => roomPerformance(b) - roomPerformance(a) || roomNumber(a.sala) - roomNumber(b.sala));
   const date = now.toLocaleDateString('es-HN', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
   return <Box sx={{
@@ -88,7 +96,9 @@ export default function RankingsTvBoard({ pelado, descabezado, rooms, updatedAt,
     }}>
       <Box component="img" src="/images/logo-esf.png" alt="" sx={{ height: fs(6.2, 36), borderRadius: 'calc(var(--u) * 1.2)', bgcolor: '#fff', p: 'calc(var(--u) * .5)' }} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Box sx={{ fontSize: fs(4.4, 22), fontWeight: 900, letterSpacing: '-.02em', lineHeight: 1 }}>Rankings de producción</Box>
+        <Box sx={{ fontSize: fs(4.4, 22), fontWeight: 900, letterSpacing: '-.02em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {view.sala ? <>Rankings · <Box component="span" sx={{ color: '#7dd3fc' }}>{roomLabel(view.sala)}</Box></> : 'Rankings de producción'}
+        </Box>
         <Box sx={{ fontSize: fs(2.1, 13), opacity: .8, mt: 'calc(var(--u) * .6)' }}>{date.charAt(0).toUpperCase() + date.slice(1)}</Box>
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 'calc(var(--uw) * .7)', px: 'calc(var(--uw) * 1.2)', py: 'calc(var(--u) * .9)', borderRadius: 99, bgcolor: 'rgba(255,255,255,.12)', border: '1px solid rgba(255,255,255,.22)' }}>
@@ -112,10 +122,22 @@ export default function RankingsTvBoard({ pelado, descabezado, rooms, updatedAt,
       </Tooltip>}
     </Box>
 
-    <Box sx={{ minHeight: 0, display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' }, gap: 'calc(var(--uw) * 1.3)', p: 'calc(var(--u) * 2) calc(var(--uw) * 1.6)' }}>
-      {PROCESSES.map(process => <Leaderboard key={process.key} title={process.title} accent={process.accent} deep={process.deep} ranking={rankings[process.key]} loading={loadingRankings} />)}
-      <RoomsBoard rooms={sortedRooms} loading={loadingRooms} />
-    </Box>
+    <Panels view={view} pelado={pelado} meta={meta} rooms={sortedRooms} loadingRankings={loadingRankings} loadingRooms={loadingRooms} />
+  </Box>;
+}
+
+function Panels({ view, pelado, meta, rooms, loadingRankings, loadingRooms }: { view: TvView; pelado: Props['pelado']; meta: TvGoal; rooms: TvRoom[]; loadingRankings: boolean; loadingRooms: boolean }) {
+  const [peladoStyle] = PROCESSES;
+  const label = view.sala ? roomLabel(view.sala) : null;
+  const subtitle = loadingRankings ? 'Top 10 de hoy'
+    : label && pelado.alcance === 'sala' ? `Top 10 de ${label} hoy · ${pelado.totalEmployees.toLocaleString('es-HN')} empleados con libras`
+    : label ? 'Top 10 de todas las salas · desde las 8:30 a. m. solo esta sala'
+    : `Top 10 de hoy · ${pelado.totalEmployees.toLocaleString('es-HN')} empleados con libras`;
+  return <Box sx={{ minHeight: 0, display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' },
+    gap: 'calc(var(--uw) * 1.3)', p: 'calc(var(--u) * 2) calc(var(--uw) * 1.6)' }}>
+    <Leaderboard title="Pelado" subtitle={subtitle} accent={peladoStyle.accent} deep={peladoStyle.deep} ranking={pelado} loading={loadingRankings} />
+    <GoalPanel name={label ?? 'Planta'} goal={meta} general={!label} loading={loadingRooms} />
+    <RoomsBoard rooms={rooms} selected={view.sala} loading={loadingRooms} />
   </Box>;
 }
 
@@ -132,14 +154,14 @@ function Panel({ title: heading, subtitle, accent, children }: { title: string; 
 
 const Empty = ({ text }: { text: string }) => <Box sx={{ flex: 1, display: 'grid', placeItems: 'center', color: MUTED, fontSize: fs(2.6, 15), fontWeight: 600 }}>{text}</Box>;
 
-function Leaderboard({ title: heading, accent, deep, ranking, loading }: { title: string; accent: string; deep: string; ranking: Ranking; loading: boolean }) {
+function Leaderboard({ title: heading, subtitle, accent, deep, ranking, loading }: { title: string; subtitle: string; accent: string; deep: string; ranking: Ranking; loading: boolean }) {
   const employees = ranking.employees.slice(0, 10);
   const top = employees[0]?.pounds ?? 0;
   const rest = employees.slice(3);
   // Orden visual del podio: 2° · 1° · 3°.
   const podium = [1, 0, 2].map(index => employees[index] ? { employee: employees[index], index } : null);
   const heights = ['calc(var(--u) * 10.5)', 'calc(var(--u) * 7.5)', 'calc(var(--u) * 5.5)'];
-  return <Panel title={heading} subtitle={loading ? 'Top 10 de hoy' : `Top 10 de hoy · ${ranking.totalEmployees.toLocaleString('es-HN')} empleados con libras`} accent={accent}>
+  return <Panel title={heading} subtitle={subtitle} accent={accent}>
     {loading ? <Empty text="Cargando…" /> : !employees.length ? <Empty text="Sin libras registradas hoy" /> : <>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', alignItems: 'end', gap: 'calc(var(--uw) * .6)', px: 'calc(var(--uw) * 1.2)', pt: 'calc(var(--u) * .6)' }}>
         {podium.map((slot, column) => !slot ? <Box key={column} /> : <Box key={slot.employee.position} sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
@@ -178,8 +200,9 @@ function Leaderboard({ title: heading, accent, deep, ranking, loading }: { title
   </Panel>;
 }
 
-function RoomsBoard({ rooms, loading }: { rooms: TvRoom[]; loading: boolean }) {
+function RoomsBoard({ rooms, selected, loading }: { rooms: TvRoom[]; selected: string | null; loading: boolean }) {
   const best = rooms[0] ? roomPerformance(rooms[0]) : 0;
+  const totals = rooms.reduce((sum, room) => ({ libras: sum.libras + room.librasPeladasHoy, personas: sum.personas + room.personasActivas, porHora: sum.porHora + room.librasPorHora }), { libras: 0, personas: 0, porHora: 0 });
   const scale = rooms.length <= 5 ? 1.2 : rooms.length <= 7 ? 1 : rooms.length <= 9 ? .85 : .72;
   return <Panel title="Salas" subtitle="Libras por hora por persona · hoy" accent={ROOMS_ACCENT.accent}>
     {loading ? <Empty text="Cargando…" /> : !rooms.length ? <Empty text="Sin actividad de pelado hoy" /> :
@@ -187,8 +210,9 @@ function RoomsBoard({ rooms, loading }: { rooms: TvRoom[]; loading: boolean }) {
         {rooms.map((room, index) => {
           const value = roomPerformance(room);
           const leader = index === 0 && best > 0;
+          const mine = selected !== null && sameRoom(room.sala, selected);
           return <Box key={room.sala} sx={{ minHeight: 0, display: 'flex', alignItems: 'center', gap: 'calc(var(--uw) * .9)', px: 'calc(var(--uw) * .9)', borderRadius: 'calc(var(--u) * 1.4)',
-            bgcolor: leader ? '#ecfdf5' : '#f6f8fb', border: `1px solid ${leader ? '#a7f3d0' : 'transparent'}` }}>
+            bgcolor: leader ? '#ecfdf5' : mine ? '#f0f9ff' : '#f6f8fb', border: mine ? `calc(var(--u) * .35) solid #0ea5e9` : `1px solid ${leader ? '#a7f3d0' : 'transparent'}` }}>
             <Box sx={{ flexShrink: 0, width: fs(4.6 * scale, 24), height: fs(4.6 * scale, 24), borderRadius: '50%', display: 'grid', placeItems: 'center',
               fontSize: fs(2.2 * scale, 12), fontWeight: 900, color: leader ? '#fff' : ROOMS_ACCENT.deep, bgcolor: leader ? ROOMS_ACCENT.accent : '#dcfce7' }}>
               {leader ? '🏆' : index + 1}
@@ -214,6 +238,90 @@ function RoomsBoard({ rooms, loading }: { rooms: TvRoom[]; loading: boolean }) {
             </Box>
           </Box>;
         })}
+      </Box>}
+    {!loading && rooms.length > 0 && <Box sx={{ mx: 'calc(var(--uw) * 1.2)', mb: 'calc(var(--u) * 1.6)', px: 'calc(var(--uw) * 1)', py: 'calc(var(--u) * 1.2)', borderRadius: 'calc(var(--u) * 1.4)',
+      bgcolor: NAVY, color: '#fff', display: 'grid', gridTemplateColumns: 'auto repeat(3, minmax(0, 1fr))', alignItems: 'center', gap: 'calc(var(--uw) * .8)' }}>
+      <Box sx={{ fontSize: fs(2.2, 12), fontWeight: 900, letterSpacing: '.06em', textTransform: 'uppercase', opacity: .85 }}>Total</Box>
+      {[
+        { value: lbs(totals.libras), label: 'lbs hoy' },
+        { value: totals.personas.toLocaleString('es-HN'), label: 'personas' },
+        { value: totals.personas > 0 ? dec(totals.porHora / totals.personas) : '—', label: 'lbs/h por pers.' },
+      ].map(item => <Box key={item.label} sx={{ minWidth: 0, textAlign: 'right' }}>
+        <Box sx={{ fontSize: fs(3.4, 16), fontWeight: 900, lineHeight: 1, letterSpacing: '-.02em', whiteSpace: 'nowrap' }}>{item.value}</Box>
+        <Box sx={{ fontSize: fs(1.5, 9), fontWeight: 700, opacity: .7, mt: 'calc(var(--u) * .3)', whiteSpace: 'nowrap' }}>{item.label}</Box>
+      </Box>)}
+    </Box>}
+  </Panel>;
+}
+
+/** Meta diaria: anillo de avance, marca del avance esperado según la hora y ritmo necesario para cumplir. */
+function GoalPanel({ name, goal, general, loading }: { name: string; goal: TvGoal; general: boolean; loading: boolean }) {
+  const target = goal.metaLibras ?? 0;
+  const pct = target > 0 ? goal.libras / target : 0;
+  const remainingHours = Math.max(0, goal.horasJornada - goal.horasTranscurridas);
+  const missing = Math.max(0, target - goal.libras);
+  const projection = goal.libras + goal.librasPorHora * remainingHours;
+  const needed = remainingHours > 0 ? missing / remainingHours : 0;
+  const expected = goal.horasJornada > 0 ? Math.min(1, goal.horasTranscurridas / goal.horasJornada) : 0;
+  const done = target > 0 && goal.libras >= target;
+  const onTrack = done || projection >= target;
+  const tone = done ? { color: '#10b981', deep: '#047857', soft: '#ecfdf5', text: '¡Meta cumplida!' }
+    : onTrack ? { color: '#0ea5e9', deep: '#0369a1', soft: '#f0f9ff', text: 'Vamos en camino' }
+    : { color: '#f59e0b', deep: '#b45309', soft: '#fffbeb', text: 'Hay que acelerar' };
+  const ring = 2 * Math.PI * 42;
+  const stats = [
+    { label: done ? 'Sobre la meta' : 'Faltan', value: `${lbs(done ? goal.libras - target : missing)} lbs` },
+    { label: 'Proyección al cierre', value: `${lbs(projection)} lbs` },
+    { label: 'Ritmo actual', value: `${lbs(goal.librasPorHora)} lbs/h` },
+    { label: 'Ritmo necesario', value: done ? '—' : remainingHours > 0 ? `${lbs(needed)} lbs/h` : 'Jornada cerrada' },
+  ];
+  return <Panel title="Meta diaria" subtitle={general ? 'Planta · suma de las metas de las salas' : `${name} · libras peladas hoy`} accent={target > 0 ? tone.color : '#94a3b8'}>
+    {loading ? <Empty text="Cargando…" /> : !target ? <Box sx={{ flex: 1, display: 'grid', placeItems: 'center', textAlign: 'center', px: 'calc(var(--uw) * 1.5)' }}>
+      <Box>
+        <Box sx={{ fontSize: fs(2, 12), fontWeight: 800, color: MUTED, letterSpacing: '.08em', textTransform: 'uppercase' }}>Libras peladas hoy</Box>
+        <Box sx={{ fontSize: fs(9, 38), fontWeight: 900, lineHeight: 1.05, letterSpacing: '-.03em' }}>{lbs(goal.libras)}</Box>
+        <Box sx={{ mt: 'calc(var(--u) * 2)', fontSize: fs(2.2, 13), color: MUTED, fontWeight: 600 }}>Meta no definida. Se establece en Rankings.</Box>
+      </Box>
+    </Box> :
+      <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 'calc(var(--u) * 1.5)', px: 'calc(var(--uw) * 1.2)', pb: 'calc(var(--u) * 1.6)' }}>
+        <Box sx={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'calc(var(--uw) * 1.4)' }}>
+          <Box sx={{ position: 'relative', height: '100%', maxHeight: 'calc(var(--u) * 30)', aspectRatio: '1', flexShrink: 0 }}>
+            <Box component="svg" viewBox="0 0 100 100" sx={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }}>
+              <circle cx="50" cy="50" r="42" fill="none" stroke="#eef2f7" strokeWidth="10" />
+              <Box component="circle" cx="50" cy="50" r="42" fill="none" stroke={tone.color} strokeWidth="10" strokeLinecap="round"
+                strokeDasharray={`${ring * Math.min(1, pct)} ${ring}`} sx={{ transition: 'stroke-dasharray .8s ease' }} />
+            </Box>
+            <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center' }}>
+              <Box>
+                <Box sx={{ fontSize: fs(7.5, 30), fontWeight: 900, lineHeight: 1, letterSpacing: '-.03em', color: tone.deep }}>{Math.round(pct * 100)}%</Box>
+                <Box sx={{ fontSize: fs(1.7, 10), fontWeight: 700, color: MUTED, mt: 'calc(var(--u) * .5)' }}>de la meta</Box>
+              </Box>
+            </Box>
+          </Box>
+        </Box>
+        <Box sx={{ textAlign: 'center' }}>
+          <Box sx={{ fontSize: fs(4.6, 20), fontWeight: 900, lineHeight: 1.05, letterSpacing: '-.02em' }}>
+            {lbs(goal.libras)} <Box component="span" sx={{ color: MUTED, fontWeight: 700, fontSize: '.6em' }}>de {lbs(target)} lbs</Box>
+          </Box>
+          <Box sx={{ display: 'inline-block', mt: 'calc(var(--u) * .8)', px: 'calc(var(--uw) * .9)', py: 'calc(var(--u) * .45)', borderRadius: 99, bgcolor: tone.soft, color: tone.deep,
+            border: `1px solid ${tone.color}55`, fontSize: fs(2.1, 12), fontWeight: 900 }}>{done ? '🎉 ' : ''}{tone.text}</Box>
+        </Box>
+        <Box>
+          <Box sx={{ position: 'relative', height: 'calc(var(--u) * 1.6)', borderRadius: 9, bgcolor: '#eef2f7' }}>
+            <Box sx={{ width: `${Math.min(100, pct * 100)}%`, height: '100%', borderRadius: 9, bgcolor: tone.color, transition: 'width .8s ease' }} />
+            {expected > 0 && expected < 1 && <Box title="Avance esperado según la hora" sx={{ position: 'absolute', top: 'calc(var(--u) * -.6)', bottom: 'calc(var(--u) * -.6)', left: `${expected * 100}%`, width: 'calc(var(--u) * .45)', bgcolor: INK, borderRadius: 9 }} />}
+          </Box>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 'calc(var(--u) * .8)', fontSize: fs(1.6, 10), color: MUTED, fontWeight: 700 }}>
+            <span>Jornada: {dec(goal.horasTranscurridas)} de {dec(goal.horasJornada)} h</span>
+            {expected > 0 && expected < 1 && <span>▮ esperado a esta hora: {lbs(target * expected)} lbs</span>}
+          </Box>
+        </Box>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 'calc(var(--u) * 1)' }}>
+          {stats.map(stat => <Box key={stat.label} sx={{ minWidth: 0, borderRadius: 'calc(var(--u) * 1.2)', bgcolor: '#f6f8fb', p: 'calc(var(--u) * 1.1) calc(var(--uw) * .8)' }}>
+            <Box sx={{ fontSize: fs(1.6, 10), color: MUTED, fontWeight: 700 }}>{stat.label}</Box>
+            <Box sx={{ fontSize: fs(3, 15), fontWeight: 900, lineHeight: 1.15, letterSpacing: '-.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stat.value}</Box>
+          </Box>)}
+        </Box>
       </Box>}
   </Panel>;
 }

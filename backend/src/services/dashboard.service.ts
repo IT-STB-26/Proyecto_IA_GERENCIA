@@ -714,7 +714,8 @@ export async function getPeladoLibrasHoy(): Promise<PeladoLibrasHoyResponse> {
   const librasPorHoraPromedio = horasTranscurridas > 0 ? round2(total / horasTranscurridas) : 0;
 
   return {
-    dia: formatDate(new Date()),
+    // Día de Honduras, igual que Actividad por sala y Tallas: la página descarta lecturas con días distintos.
+    dia: today,
     actualizado: new Date().toISOString(),
     estilos,
     total,
@@ -744,7 +745,9 @@ export async function getPeladoLibrasHoyTalla(): Promise<PeladoLibrasHoyTallaRes
     .sort((a, b) => b.libras - a.libras);
   const total = round2(tallas.reduce((acc, t) => acc + t.libras, 0));
 
-  return { dia: formatDate(new Date()), actualizado: new Date().toISOString(), tallas, total };
+  // Día de Honduras (no el del servidor, que corre en UTC) para coincidir con las otras lecturas de la página.
+  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  return { dia, actualizado: new Date().toISOString(), tallas, total };
 }
 
 /* ------------------------------------------------------------------ */

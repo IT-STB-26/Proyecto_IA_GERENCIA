@@ -193,7 +193,7 @@ export default function App() {
         ) : view === 'recepcion' ? (
           <RecepcionPage />
         ) : view === 'produccion-tiempo-real' ? (
-          <ProduccionTiempoRealPage canAssignLines={tienePermiso(user, 'asignar_lineas_produccion')} />
+          <ProduccionTiempoRealPage canAssignLines={tienePermiso(user, 'asignar_lineas_produccion')} canShare={tienePermiso(user, 'generar_codigos_produccion')} userId={user.id} />
         ) : view === 'descabezado' ? (
           <DescabezadoPage />
         ) : view === 'clasificado' ? (
@@ -217,7 +217,7 @@ export default function App() {
         ) : view === 'prestamos' ? (
           <PrestamosPage />
         ) : view === 'rankings' ? (
-          <RankingsPage userId={user.id} canShare={tienePermiso(user, 'generar_codigos_rankings')} />
+          <RankingsPage userId={user.id} canShare={tienePermiso(user, 'generar_codigos_rankings')} canSetGoals={tienePermiso(user, 'definir_metas_rankings')} />
         ) : view === 'reportes-ejecutivos' ? (
           <ExecutiveReportsPage userId={user.id} />
         ) : view === 'resumen-procesos' ? (

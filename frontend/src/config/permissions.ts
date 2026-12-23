@@ -10,6 +10,7 @@ export const PERMISOS = [
   'recepcion',
   'produccion_tiempo_real',
   'asignar_lineas_produccion',
+  'generar_codigos_produccion',
   'descabezado',
   'clasificado',
   'ordenar_tallas_clasificado',
@@ -34,6 +35,7 @@ export const PERMISOS = [
   'personal',
   'rankings',
   'generar_codigos_rankings',
+  'definir_metas_rankings',
   'power_bi',
   'usuarios',
   'asistente_ia',
@@ -48,6 +50,7 @@ export const PERMISO_LABELS: Record<Permiso, string> = {
   recepcion: 'Recepción',
   produccion_tiempo_real: 'Producción en tiempo real',
   asignar_lineas_produccion: 'Asignar líneas a Clasificado e IQF',
+  generar_codigos_produccion: 'Generar códigos de acceso a Producción en tiempo real',
   descabezado: 'Descabezado',
   clasificado: 'Clasificado',
   ordenar_tallas_clasificado: 'Ordenar tallas de clasificado',
@@ -72,6 +75,7 @@ export const PERMISO_LABELS: Record<Permiso, string> = {
   personal: 'Personal',
   rankings: 'Rankings',
   generar_codigos_rankings: 'Generar códigos de acceso a Rankings',
+  definir_metas_rankings: 'Definir metas diarias por sala en Rankings',
   power_bi: 'Power BI',
   usuarios: 'Usuarios',
   asistente_ia: 'Asistente IA',
@@ -96,8 +100,8 @@ export interface PermisoArea { id: string; label: string; paginas: PermisoPagina
  */
 export const PERMISO_AREAS: PermisoArea[] = [
   { id: 'resumen', label: 'Resumen gerencial', paginas: [
-    { permiso: 'produccion_tiempo_real', internos: [{ permiso: 'asignar_lineas_produccion', label: 'Asignar líneas a Clasificado e IQF' }] }, { permiso: 'reportes_ejecutivos' }, { permiso: 'resumen_procesos' }, { permiso: 'personal' },
-    { permiso: 'rankings', internos: [{ permiso: 'generar_codigos_rankings', label: 'Generar códigos de acceso (24 horas)' }] }, { permiso: 'rendimientos' }, { permiso: 'power_bi' },
+    { permiso: 'produccion_tiempo_real', internos: [{ permiso: 'asignar_lineas_produccion', label: 'Asignar líneas a Clasificado e IQF' }, { permiso: 'generar_codigos_produccion', label: 'Generar códigos de acceso para televisor (24 horas)' }] }, { permiso: 'reportes_ejecutivos' }, { permiso: 'resumen_procesos' }, { permiso: 'personal' },
+    { permiso: 'rankings', internos: [{ permiso: 'generar_codigos_rankings', label: 'Generar códigos de acceso (24 horas)' }, { permiso: 'definir_metas_rankings', label: 'Definir metas diarias por sala' }] }, { permiso: 'rendimientos' }, { permiso: 'power_bi' },
   ] },
   { id: 'produccion', label: 'Producción', paginas: [
     { permiso: 'compra_materia_prima' }, { permiso: 'compra_mp_gerencia' }, { permiso: 'recepcion' }, { permiso: 'inventario_fresco' },

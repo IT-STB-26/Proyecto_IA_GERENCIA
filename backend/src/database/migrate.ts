@@ -1,4 +1,4 @@
-import { RANKINGS_SHARING_MIGRATION, RANKINGS_SHARING_CODE_EXPIRY_MIGRATION, RANKINGS_SHARING_SLUG_MIGRATION, RANKINGS_SHARING_TEAM_OWNERSHIP_MIGRATION } from './rankings-sharing.schema';
+import { RANKINGS_SHARING_MIGRATION, RANKINGS_SHARING_CODE_EXPIRY_MIGRATION, RANKINGS_SHARING_SLUG_MIGRATION, RANKINGS_SHARING_TEAM_OWNERSHIP_MIGRATION, RANKINGS_SHARING_ROOM_MIGRATION, RANKINGS_SHARING_SCREEN_MIGRATION } from './rankings-sharing.schema';
 import { backfillRankingsShareSlugs } from './rankings-sharing.schema';
 import bcrypt from 'bcryptjs';
 import { TELEGRAM_LOANS_MIGRATION } from '../telegram/schema';
@@ -595,6 +595,8 @@ async function migrate(): Promise<void> {
     await pool.request().query(RANKINGS_SHARING_SLUG_MIGRATION);
     await backfillRankingsShareSlugs(pool);
     await pool.request().query(RANKINGS_SHARING_TEAM_OWNERSHIP_MIGRATION);
+    await pool.request().query(RANKINGS_SHARING_ROOM_MIGRATION);
+    await pool.request().query(RANKINGS_SHARING_SCREEN_MIGRATION);
 
     console.log(`[migrate] Base [${databaseName}] lista y actualizada.`);
   } finally {

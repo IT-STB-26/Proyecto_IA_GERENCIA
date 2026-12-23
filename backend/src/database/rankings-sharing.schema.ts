@@ -95,6 +95,33 @@ BEGIN
 END;
 `;
 
+// Cada pantalla puede mostrar una sola sala (PES_SALAS.ID_SALA de STB); NULL = vista general.
+// El nombre se guarda para la lista sin consultar STB y para distinguir la sala de descabezado.
+export const RANKINGS_SHARING_ROOM_MIGRATION = `
+SET XACT_ABORT ON;
+IF NOT EXISTS (SELECT 1 FROM dbo.dashboard_migraciones WHERE version=26)
+BEGIN
+  BEGIN TRANSACTION;
+  ALTER TABLE dbo.dashboard_rankings_enlaces ADD sala_id INT NULL, sala_nombre NVARCHAR(60) NULL;
+  INSERT dbo.dashboard_migraciones(version,nombre) VALUES(26,N'pantallas de Rankings por sala');
+  COMMIT TRANSACTION;
+END;
+`;
+
+// Un mismo mecanismo de enlaces sirve a varias pantallas: Rankings y Producción en tiempo real.
+export const RANKINGS_SHARING_SCREEN_MIGRATION = `
+SET XACT_ABORT ON;
+IF NOT EXISTS (SELECT 1 FROM dbo.dashboard_migraciones WHERE version=27)
+BEGIN
+  BEGIN TRANSACTION;
+  ALTER TABLE dbo.dashboard_rankings_enlaces ADD pantalla VARCHAR(20) NOT NULL
+    CONSTRAINT DF_rankings_enlaces_pantalla DEFAULT 'rankings' WITH VALUES;
+  EXEC(N'ALTER TABLE dbo.dashboard_rankings_enlaces ADD CONSTRAINT CK_rankings_enlaces_pantalla CHECK (pantalla IN (''rankings'',''produccion''))');
+  INSERT dbo.dashboard_migraciones(version,nombre) VALUES(27,N'enlaces de televisor para Producción en tiempo real');
+  COMMIT TRANSACTION;
+END;
+`;
+
 export async function backfillRankingsShareSlugs(pool: sql.ConnectionPool) {
   const pending = await pool.request().query<{ id: string }>('SELECT id FROM dbo.dashboard_rankings_enlaces WHERE slug IS NULL');
   for (const { id } of pending.recordset) {

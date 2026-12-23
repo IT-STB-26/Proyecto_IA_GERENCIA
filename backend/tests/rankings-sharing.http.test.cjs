@@ -23,15 +23,16 @@ sharing.createRankingsShare=async(owner,label)=>({id,nombre:label,code:'abcdefgh
 sharing.revokeRankingsShare=async()=>{active=false;};
 sharing.generateRankingsShareCode=async()=>({code:'newabcdefghijklmn'});
 const auth=require('../dist/services/auth.service');
-auth.findSessionUser=async(value)=>value==='normal-admin'?{id:userId,esAdministrador:true,permisos:[],debeCambiarPassword:false}:value==='normal-user'?{id:userId,esAdministrador:false,permisos:['rankings'],debeCambiarPassword:false}:null;
+auth.findSessionUser=async(value)=>value==='normal-admin'?{id:userId,esAdministrador:true,permisos:[],debeCambiarPassword:false}:value==='normal-user'?{id:userId,esAdministrador:false,permisos:['rankings'],debeCambiarPassword:false}:value==='rankings-manager'?{id:userId,esAdministrador:false,permisos:['rankings','generar_codigos_rankings'],debeCambiarPassword:false}:null;
 const {sessionAuth,changedPasswordAuth}=require('../dist/middleware/sessionAuth');
-const {sharedRankingsRouter,rankingsSharesManagementRouter,deviceCookieName}=require('../dist/routes/rankings-sharing.routes');
+const {sharedRankingsRouter,rankingsSharesManagementRouter,productionSharesManagementRouter,deviceCookieName}=require('../dist/routes/rankings-sharing.routes');
 
 test('HTTP: código, cookies acotadas, rutas privadas, CSRF, revocación y límites',async()=>{
   const app=express();
   app.use('/api/shared/rankings',sharedRankingsRouter);
   app.use(express.json());
   app.use('/api/rankings-shares',sessionAuth,changedPasswordAuth,rankingsSharesManagementRouter);
+  app.use('/api/production-shares',sessionAuth,changedPasswordAuth,productionSharesManagementRouter);
   app.get('/api/dashboard/private',sessionAuth,(_req,res)=>res.json({private:true}));
   app.use(errorHandler);
   const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
@@ -69,6 +70,10 @@ test('HTTP: código, cookies acotadas, rutas privadas, CSRF, revocación y lími
     assert.equal((await fetch(`${root}/api/rankings-shares`,{headers:{cookie:'dashboard_session=normal-user'}})).status,403);
     assert.equal((await fetch(`${root}/api/rankings-shares`,{method:'POST',headers:{cookie:admin.cookie,'content-type':'application/json'},body:'{"nombre":"TV"}'})).status,403);
     assert.equal((await fetch(`${root}/api/rankings-shares`,{headers:admin})).status,200);
+    assert.equal((await fetch(`${root}/api/rankings-shares`,{headers:{cookie:'dashboard_session=rankings-manager'}})).status,200);
+    assert.equal((await fetch(`${root}/api/production-shares`,{headers:{cookie:'dashboard_session=rankings-manager'}})).status,403,'el permiso de Rankings no gestiona Producción');
+    assert.equal((await fetch(`${root}/api/production-shares`,{headers:admin})).status,200);
+    assert.equal((await fetch(`${root}/api/production-shares/salas`,{headers:admin})).status,404,'Producción no tiene salas');
     assert.equal((await fetch(`${root}/api/rankings-shares`,{method:'POST',headers:admin,body:'{"nombre":"TV"}'})).status,201);
     assert.equal((await fetch(`${root}/api/rankings-shares/not-a-uuid`,{method:'DELETE',headers:admin})).status,400);
     assert.equal((await request(`/${id}/session`,{method:'DELETE',headers:{cookie,'x-rankings-access':'device'}})).status,204);

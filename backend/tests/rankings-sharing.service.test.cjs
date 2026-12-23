@@ -23,7 +23,8 @@ test('SQL: códigos, dispositivos permanentes, aislamiento por enlace, rotación
   const slugOf=url=>url.split('/').pop();
   try{
     const link=await sharing.createRankingsShare(owner,'Pantalla de prueba');
-    const second=await sharing.createRankingsShare(owner,'Otra pantalla');
+    const second=await sharing.createRankingsShare(owner,'Otra pantalla',{id:2,nombre:'SALA #2',descabezado:false});
+    assert.equal(second.salaId,2);
     assert.match(link.url,/^https:\/\/gerencia\.esfseafood\.com\/[A-HJ-NP-Z2-9]{6}$/);
     const slug=slugOf(link.url),secondSlug=slugOf(second.url);
     assert.match(link.code,/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
@@ -40,6 +41,29 @@ test('SQL: códigos, dispositivos permanentes, aislamiento por enlace, rotación
     const device=await sharing.openRankingsDevice(slug,link.code);
     assert.ok(await sharing.authorizeRankingsDevice(slug,device));
     assert.equal(await sharing.authorizeRankingsDevice(secondSlug,device),false);
+    assert.deepEqual(await sharing.authorizeRankingsDevice(slug,device),{pantalla:'rankings',salaId:null,salaNombre:null},'enlace general');
+    const roomDevice=await sharing.openRankingsDevice(secondSlug,second.code);
+    assert.deepEqual(await sharing.authorizeRankingsDevice(secondSlug,roomDevice),{pantalla:'rankings',salaId:2,salaNombre:'SALA #2'},'el televisor recibe la sala de su enlace');
+    assert.ok((await sharing.listRankingsShares()).some(row=>row.id===second.id&&row.salaNombre==='SALA #2'));
+    // Producción en tiempo real: mismo mecanismo, lista y permisos propios.
+    const live=await sharing.createRankingsShare(owner,'TV producción',{id:2,nombre:'SALA #2'},'produccion');
+    assert.equal(live.salaId,null,'Producción no usa sala');
+    const liveSlug=slugOf(live.url);
+    const liveDevice=await sharing.openRankingsDevice(liveSlug,live.code);
+    assert.deepEqual(await sharing.authorizeRankingsDevice(liveSlug,liveDevice),{pantalla:'produccion',salaId:null,salaNombre:null});
+    assert.ok(!(await sharing.listRankingsShares()).some(row=>row.id===live.id),'no aparece en la lista de Rankings');
+    assert.ok((await sharing.listRankingsShares('produccion')).some(row=>row.id===live.id));
+    await assert.rejects(sharing.revokeRankingsShare(colleague,live.id,'rankings'),e=>e.statusCode===404,'Rankings no revoca enlaces de Producción');
+    await assert.rejects(sharing.generateRankingsShareCode(colleague,live.id),e=>e.statusCode===404,'ni genera sus códigos');
+    const rankingsOnly=(await new sql.Request(tx).input('name',sql.NVarChar(60),`qa3-${marker}`).input('email',sql.NVarChar(254),`qa3-${marker}@example.invalid`).query(`
+      INSERT dbo.dashboard_usuarios(usuario,nombre,correo,password_hash,debe_cambiar_password,es_administrador,activo)
+      OUTPUT inserted.id VALUES(@name,N'Solo Rankings',@email,'not-a-login-hash',0,0,1)`)).recordset[0].id;
+    await new sql.Request(tx).input('id',sql.UniqueIdentifier,rankingsOnly).query(`INSERT dbo.dashboard_usuarios_permisos(usuario_id,permiso) VALUES(@id,'rankings'),(@id,'generar_codigos_rankings')`);
+    await assert.rejects(sharing.createRankingsShare(rankingsOnly,'x',null,'produccion'),e=>e.statusCode===403,'sin permiso de Producción no crea');
+    await assert.rejects(sharing.revokeRankingsShare(rankingsOnly,live.id,'produccion'),e=>e.statusCode===404,'sin permiso de Producción no revoca');
+    await new sql.Request(tx).input('id',sql.UniqueIdentifier,rankingsOnly).query(`INSERT dbo.dashboard_usuarios_permisos(usuario_id,permiso) VALUES(@id,'produccion_tiempo_real'),(@id,'generar_codigos_produccion')`);
+    await sharing.revokeRankingsShare(rankingsOnly,live.id,'produccion');
+    assert.equal(await sharing.authorizeRankingsDevice(liveSlug,liveDevice),false);
     assert.equal(await sharing.authorizeRankingsDevice(slug,sharing.deviceHash(device)),false);
     assert.equal(await sharing.authorizeRankingsDevice(slug,'bad%cookie'),false);
     const storedDevice=await new sql.Request(tx).input('id',sql.UniqueIdentifier,link.id).query('SELECT token_hash FROM dbo.dashboard_rankings_dispositivos WHERE enlace_id=@id');
