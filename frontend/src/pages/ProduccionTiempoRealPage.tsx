@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../api/client';
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { keyframes } from '@emotion/react';
+import { useMediaQuery, useTheme } from '@mui/material';
 import { Alert, Autocomplete, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Box, Chip, LinearProgress, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import SetMealOutlinedIcon from '@mui/icons-material/SetMealOutlined';
 import SortOutlinedIcon from '@mui/icons-material/SortOutlined';
@@ -229,7 +230,8 @@ function ProductionLineSettings({ area = 'clasificado' }: { area?: 'clasificado'
 
 /**
  * Ajusta el tablero completo al espacio disponible sin recortar indicadores.
- * Con `designWidth` (televisor) dibuja a ese ancho y amplía hasta llenar la pantalla.
+ * Con `designWidth` (pantallas anchas y televisor) dibuja a ese ancho, amplía todo lo que quepa
+ * y estira las columnas hasta el fondo para ocupar la página completa.
  */
 function FitProductionViewport({ children, designWidth }: { children: ReactNode; designWidth?: number }) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -240,16 +242,33 @@ function FitProductionViewport({ children, designWidth }: { children: ReactNode;
     const content = contentRef.current;
     if (!viewport || !content) return;
     const fit = () => {
-      const width = designWidth ?? Math.max(800, viewport.clientWidth);
+      let width = designWidth ?? Math.max(800, viewport.clientWidth);
+      // Alto natural (sin estirar): se mide quitando el alto fijo en la misma pasada, sin parpadeo.
+      content.style.height = '';
+      content.style.width = `${width}px`;
+      if (designWidth) {
+        // En pantallas más anchas que el tablero, se ensancha el diseño (hasta 1.5×) para llenar también a lo ancho.
+        const matching = viewport.clientWidth * content.offsetHeight / Math.max(1, viewport.clientHeight);
+        if (matching > width) { width = Math.round(Math.min(designWidth * 1.5, matching)); content.style.width = `${width}px`; }
+      }
       const fitHeight = viewport.clientHeight / Math.max(1, content.offsetHeight);
       const scale = designWidth ? Math.min(viewport.clientWidth / width, fitHeight) : Math.min(1, viewport.clientWidth / width, fitHeight);
+      // Lo que sobra de alto se reparte estirando las columnas (ver `fill` en el tablero).
+      if (designWidth) content.style.height = `${viewport.clientHeight / scale}px`;
       setLayout(previous => previous.width === width && Math.abs(previous.scale - scale) < 0.001 ? previous : { width, scale });
     };
-    const observer = new ResizeObserver(fit);
+    // El alto del contenido queda fijo al estirarlo, así que su tamaño ya no avisa cuando cambian los datos:
+    // también se recalcula al cambiar el contenido (datos que llegan, números nuevos) y al cargar las fuentes.
+    let frame = 0;
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
+    const observer = new ResizeObserver(schedule);
     observer.observe(viewport);
     observer.observe(content);
+    const mutations = new MutationObserver(schedule);
+    mutations.observe(content, { childList: true, subtree: true, characterData: true });
+    void document.fonts?.ready.then(schedule);
     fit();
-    return () => observer.disconnect();
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); mutations.disconnect(); };
   }, [designWidth]);
   return <Box ref={viewportRef} sx={{ height: '100%', width: '100%', position: 'relative', overflow: 'hidden' }}>
     <Box ref={contentRef} sx={{ position: 'absolute', top: 0, left: '50%', width: layout.width,
@@ -288,9 +307,11 @@ export function ProductionLiveBoard({ data, isLoading, isError, error, dataUpdat
   const stale = Boolean(dataUpdatedAt) && Date.now() - dataUpdatedAt > STALE_AFTER_MS && isError;
   const dia = data?.descabezado.ok ? data.descabezado.data.dia : undefined;
 
+  // En pantallas anchas (4 columnas) y en el televisor se dibuja a 1200 px y se amplía hasta llenar el espacio.
+  const wide = useMediaQuery(useTheme().breakpoints.up('lg'));
   const board = (
-    <FitProductionViewport designWidth={tv ? 1440 : undefined}>
-    <Stack spacing={1} sx={{ pb: 0.5 }}>
+    <FitProductionViewport designWidth={tv || wide ? 1200 : undefined}>
+    <Stack spacing={1} sx={{ pb: 0.5, height: '100%' }}>
       <Paper elevation={0} sx={{ px: { xs: 1.5, sm: 2 }, py: 1.25, border: 1, borderColor: 'divider', flexShrink: 0 }}>
         <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
           <MonitorHeartOutlinedIcon color="primary" />
@@ -313,7 +334,8 @@ export function ProductionLiveBoard({ data, isLoading, isError, error, dataUpdat
         <Alert severity="warning">Sin conexión con el servidor. Se muestran los datos de las {hora(dataUpdatedAt)}; se reintentará automáticamente.</Alert>
       )}
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.25 }}>
+      {/* Cuatro columnas verticales (como Rankings) en pantallas anchas y televisores; 2 × 2 en pantallas angostas. */}
+      <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' }, gap: 1.25 }}>
         <ProcessPanel
           title="Descabezado"
           icon={<SetMealOutlinedIcon fontSize="small" />}
