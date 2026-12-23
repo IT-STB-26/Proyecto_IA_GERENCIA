@@ -7,12 +7,13 @@ import { Button, MenuItem, TextField } from '@mui/material';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiClient } from '../api/client';
 import RankingsTvBoard, { EMPTY_GOAL, GENERAL_VIEW, type TvGoal, type TvRoom, type TvView } from '../components/reports/RankingsTvBoard';
-import { LIVE_REFRESH_INTERVAL_MS } from '../hooks/useDashboardData';
 
 export interface Ranking { updatedAt: string; totalEmployees: number; employees: { position: number; employeeId?: number; name: string; pounds: number }[] }
 export interface RankingsRoomOption { id: number; nombre: string }
 /** Lo mismo que recibe el televisor: la vista general o la de una sala. */
 export interface RankingsSnapshot { view: TvView; pelado: Ranking & { alcance?: 'todas' | 'sala' }; meta: TvGoal; rooms: { dia: string; actualizado: string; horasTranscurridas: number; salas: TvRoom[] } }
+/** Igual que los televisores: cada 30 segundos (el servidor guarda la vista 30 s). */
+const RANKINGS_REFRESH_MS = 30_000;
 const EMPTY: Ranking = { updatedAt: '', totalEmployees: 0, employees: [] };
 export const roomOptionLabel = (nombre: string) => nombre.split(/\s+/).map(word => /\d/.test(word) ? word : word.charAt(0) + word.slice(1).toLowerCase()).join(' ');
 
@@ -35,7 +36,7 @@ export default function RankingsPage({ userId, canShare = false, canSetGoals = f
   const snapshot = useQuery({
     queryKey: ['rankings', userId, 'vista', sala || 'general'], placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => (await apiClient.get<RankingsSnapshot>('/dashboard/rankings/vista', { params: sala ? { sala } : {}, signal })).data,
-    staleTime: LIVE_REFRESH_INTERVAL_MS, refetchInterval: LIVE_REFRESH_INTERVAL_MS, refetchIntervalInBackground: true,
+    staleTime: RANKINGS_REFRESH_MS, refetchInterval: RANKINGS_REFRESH_MS, refetchIntervalInBackground: true,
   });
   const data = snapshot.isPlaceholderData ? undefined : snapshot.data;
   const loading = !data;

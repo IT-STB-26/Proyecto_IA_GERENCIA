@@ -11,6 +11,8 @@ import { pickNumber, pickString } from '../utils/rows';
  * Vistas de Rankings por televisor: la general (todas las salas) o la de una sala de PES_SALAS.
  * Columnas: Pelado (top 10), Meta diaria y Salas.
  */
+/** Rankings (página y televisores) se actualiza cada 30 segundos. */
+export const RANKINGS_REFRESH_MS = 30_000;
 export interface RankingsRoomOption { id: number; nombre: string }
 export type RankingsView = { tipo: 'general'; sala: null } | { tipo: 'sala'; sala: string };
 
@@ -53,10 +55,14 @@ type RankingResult = Awaited<ReturnType<typeof getEmployeeRankings>>;
 const ranking = (value: RankingResult) => ({ updatedAt: value.updatedAt, totalEmployees: value.totalEmployees,
   employees: value.employees.slice(0, 10).map(({ position, name, pounds }) => ({ position, name, pounds })) });
 
-/** Datos de producción (STB) en caché corta; la meta se lee aparte para que un cambio se vea de inmediato. */
+/**
+ * Datos de producción (STB) en caché de 30 s, compartida por todos los televisores y usuarios de la misma vista:
+ * los televisores piden cada 30 s y STB se consulta como mucho una vez por vista en ese lapso.
+ * La meta se lee aparte para que un cambio se vea de inmediato.
+ */
 function getProductionSnapshot(room: RankingsRoomOption | null, bySala: boolean) {
   const today = staffToday();
-  return withTtlCache(`rankings:snapshot-v3:${room?.id ?? 'general'}:${bySala ? 'sala' : 'todas'}:${today}`, 2 * 60_000, async () => {
+  return withTtlCache(`rankings:snapshot-v3:${room?.id ?? 'general'}:${bySala ? 'sala' : 'todas'}:${today}`, RANKINGS_REFRESH_MS, async () => {
     const [pelado, rooms] = await Promise.all([
       getEmployeeRankings('pelado', today, today, bySala ? room!.id : null),
       getPeladoPorSala(null),
