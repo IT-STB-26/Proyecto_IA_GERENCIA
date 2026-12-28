@@ -8,9 +8,10 @@ import FilterAltOutlinedIcon from '@mui/icons-material/FilterAltOutlined';
 import dayjs from 'dayjs';
 import { ChartConfig, DataRow } from '../../types';
 import { useFilters } from '../../context/FiltersContext';
-import { useWidgetData } from '../../hooks/useDashboardData';
+import { useIqfRingUnits, useWidgetData } from '../../hooks/useDashboardData';
 import { apiClient } from '../../api/client';
 import ChartWidget from './ChartWidget';
+import { RingUnitsPeriods, RingUnitsTotal } from './RingUnitsSummary';
 import { netProcessClientSizes } from '../../utils/netProcessClientSizes';
 import { withSelectedProcessDays } from '../../utils/netProcessDays';
 import { getDateFilterError } from '../../utils/dateFilters';
@@ -25,6 +26,7 @@ type Granularidad = 'total' | 'dia' | 'semana' | 'mes' | 'cliente-talla';
 
 const BASE_TITLE = 'Libras Congeladas Netas por Tipo de Proceso';
 const BASE_SUBTITLE = 'Incluye fresco y reempaque como tipos seleccionables';
+const RING_PROCESS = 'AROS';
 const STORAGE_KEY = 'iqf-procesos-ocultos:v1';
 
 function readHiddenProcesses(userId: string): Set<string> {
@@ -98,6 +100,7 @@ export default function NetProcessWidget({ height, userId, canOrderClients }: Ne
     fechaInicial: previousStart.format('YYYY-MM-DD'),
     fechaFinal: previousEnd.format('YYYY-MM-DD'),
   }, showComparison);
+  const ringUnits = useIqfRingUnits(granularidad === 'total' && !hiddenProcesses.has(RING_PROCESS));
   const previousRows = showComparison ? previousPeriod.data : undefined;
   const processes = useMemo(() => Array.from(new Set([
     ...[...(processRows ?? []), ...(previousRows ?? [])].map((row) => String(row.proceso ?? '')).filter(Boolean),
@@ -238,6 +241,10 @@ export default function NetProcessWidget({ height, userId, canOrderClients }: Ne
       queryParams={queryParams}
       transform={visibleRows}
       comparison={comparison}
+      cardExtras={{ [RING_PROCESS]: {
+        aside: <RingUnitsTotal data={ringUnits.data} isError={ringUnits.isError} />,
+        footer: <RingUnitsPeriods data={ringUnits.data} />,
+      } }}
       actions={
         <>
           <Button

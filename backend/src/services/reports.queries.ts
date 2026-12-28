@@ -1,3 +1,5 @@
+import { ITEM_RING_COUNTS_CTE } from './item-rings.queries';
+
 /**
  * Consultas de los 3 reportes del dashboard, construidas directamente
  * sobre las tablas fuente (verificadas contra la BD):
@@ -74,6 +76,34 @@ GROUP BY CASE WHEN a.fkTipo = 2 THEN 'REEMPAQUE'
               ELSE a.NombreTipoProceso END,
   cp.NombreCliente, a.Talla, a.EstiloFinal,
   empaque.Turno, CAST(a.DiaProduccion2024 AS DATE)
+`;
+
+/**
+ * Unidades (aros) producidas por día y turno. Usa los mismos registros que la
+ * tarjeta AROS de libras netas y la conversión ítem → aros por máster de
+ * Exportaciones. Las libras de ítems sin conversión se informan aparte.
+ */
+export const IQF_RING_UNITS_DAILY_QUERY = `
+WITH ${ITEM_RING_COUNTS_CTE}
+SELECT
+  CONVERT(varchar(10), a.DiaProduccion2024, 23) AS Dia,
+  empaque.Turno,
+  SUM(CASE WHEN conversion.valida = 1
+    THEN CAST(a.PesoLibras / NULLIF(CAST(item.PesoLibras * item.PacketsQty AS decimal(28,4)), 0)
+      * ia.AnillosPorMaster AS decimal(28,8)) ELSE 0 END) AS Unidades,
+  SUM(CASE WHEN conversion.valida = 1 THEN 0 ELSE a.PesoLibras END) AS SinConversionLb
+FROM dbo.AV_Produccion_Diaria_Resumen a
+LEFT JOIN dbo.AV_Items item ON item.IdItem = a.IdItem
+LEFT JOIN ItemAnillos ia ON ia.fkItem = a.IdItem
+CROSS APPLY (VALUES (CASE WHEN ia.AnillosPorMaster > 0 AND item.PesoLibras > 0 AND item.PacketsQty > 0
+  THEN 1 ELSE 0 END)) conversion(valida)
+CROSS APPLY (VALUES (${packingShiftSql('a')})) empaque(Turno)
+WHERE CAST(a.DiaProduccion2024 AS DATE) BETWEEN @Fecha_Inicial AND @Fecha_Final
+  AND a.VaEjecutivo = 1
+  AND a.ProcesadaPlanta = 1
+  AND a.fkTipo NOT IN (2, 4)
+  AND UPPER(LTRIM(RTRIM(a.NombreTipoProceso))) = 'AROS'
+GROUP BY CONVERT(varchar(10), a.DiaProduccion2024, 23), empaque.Turno
 `;
 
 /**

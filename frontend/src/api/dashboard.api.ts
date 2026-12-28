@@ -7,6 +7,7 @@ import {
   DashboardFilters,
   DataRow,
   IqfLiveResponse,
+  IqfRingUnitsResponse,
   IqfShiftWeekResponse,
   PeladoLibrasHoyResponse,
   PeladoLibrasHoyTallaResponse,
@@ -130,6 +131,13 @@ export async function sendAiChat(history: AiMessage[]): Promise<AiChatResponse> 
     // Una respuesta con herramientas necesita al menos dos llamadas al
     // modelo (decidir consulta + interpretar resultados).
     timeout: 300_000,
+  });
+  return data;
+}
+
+export async function fetchIqfRingUnits(filters: DashboardFilters, refresh = false): Promise<IqfRingUnitsResponse> {
+  const { data } = await apiClient.get<IqfRingUnitsResponse>('/dashboard/iqf-aros-unidades', {
+    params: { ...toParams(filters), ...(refresh ? { refresh: 'true' } : {}) },
   });
   return data;
 }

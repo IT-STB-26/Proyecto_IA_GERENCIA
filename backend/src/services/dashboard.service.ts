@@ -7,6 +7,7 @@ import { runQuery } from './sql.service';
 import { runStbQuery } from './stb.service';
 import {
   IQF_DAILY_RATE_QUERY,
+  IQF_RING_UNITS_DAILY_QUERY,
   IQF_WORKED_HOURS_QUERY,
   IQF_LIVE_LINES_QUERY,
   IQF_LIVE_QUERY,
@@ -45,6 +46,8 @@ import {
   DashboardFilters,
   IqfLiveResponse,
   IqfRateRow,
+  IqfRingUnitsPeriod,
+  IqfRingUnitsResponse,
   NetProcessPeriodRow,
   NetProcessRow,
   PeladoLibrasHoyResponse,
@@ -204,6 +207,47 @@ export async function getLibrasNetasPorProcesoMes(
   const inicio = new Date(hoy.getFullYear(), hoy.getMonth() - (meses - 1), 1);
   const groups = await fetchNetProcessGroups(formatDate(inicio), formatDate(hoy), filters.turno);
   return aggregateNetProcessByPeriod(groups, (dia) => dia.slice(0, 7));
+}
+
+/** Lunes de la semana ISO de una fecha YYYY-MM-DD. */
+function isoWeekStart(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() || 7) - 1));
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Unidades de aros del rango filtrado y del día, la semana (desde el lunes) y
+ * el mes que terminan en la fecha final. Si esa fecha es futura se usa hoy.
+ */
+export async function getIqfArosUnidades(
+  filters: DashboardFilters,
+  today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()),
+): Promise<IqfRingUnitsResponse> {
+  const corte = filters.fechaFinal > today ? today : filters.fechaFinal;
+  const semana = isoWeekStart(corte);
+  const mes = `${corte.slice(0, 7)}-01`;
+  const desde = [filters.fechaInicial, semana, mes].sort()[0];
+  const rows = (await runQuery(IQF_RING_UNITS_DAILY_QUERY, dateParams(desde, filters.fechaFinal)))
+    .filter((row) => !filters.turno || matchesTurno(pickString(row, 'Turno'), filters.turno));
+
+  const sumar = (inicio: string, fin: string): IqfRingUnitsPeriod => {
+    let unidades = 0;
+    let sinConversionLb = 0;
+    for (const row of rows) {
+      const dia = pickString(row, 'Dia');
+      if (dia < inicio || dia > fin) continue;
+      unidades += pickNumber(row, 'Unidades');
+      sinConversionLb += pickNumber(row, 'SinConversionLb');
+    }
+    return { desde: inicio, hasta: fin, unidades: Math.round(unidades), sinConversionLb: round2(sinConversionLb) };
+  };
+  return {
+    rango: sumar(filters.fechaInicial, filters.fechaFinal),
+    dia: sumar(corte, corte),
+    semana: sumar(semana, corte),
+    mes: sumar(mes, corte),
+  };
 }
 
 /* ------------------------------------------------------------------ */

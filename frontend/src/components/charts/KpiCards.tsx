@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { ReactNode, useMemo } from 'react';
 import { Box, LinearProgress, Stack, Typography } from '@mui/material';
 import { ChartConfig, DataRow } from '../../types';
 import { formatValue } from '../../utils/format';
@@ -11,6 +11,16 @@ export interface KpiComparison {
   value: number | string;
 }
 
+/** Tamaño del valor cuando la tarjeta muestra dos columnas: en `lg` todas van en una fila y son más angostas. */
+export const TWO_COLUMN_VALUE_SIZE = { xs: '1rem', lg: '0.875rem', xl: '1rem' };
+
+export interface KpiCardExtra {
+  /** Segunda columna, junto al valor principal. */
+  aside?: ReactNode;
+  /** Contenido al pie de la tarjeta. */
+  footer?: ReactNode;
+}
+
 interface KpiCardsProps {
   config: ChartConfig;
   data: DataRow[];
@@ -18,6 +28,8 @@ interface KpiCardsProps {
   compact?: boolean;
   /** Etiquetas cuya tarjeta no se dibuja, aunque sí cuentan en la tarjeta de total. */
   hiddenLabels?: string[];
+  /** Contenido adicional de una tarjeta, por etiqueta. */
+  extras?: Record<string, KpiCardExtra>;
 }
 
 function applySort(data: DataRow[], sort?: ChartConfig['sort']): DataRow[] {
@@ -26,7 +38,7 @@ function applySort(data: DataRow[], sort?: ChartConfig['sort']): DataRow[] {
   return [...data].sort((a, b) => (Number(a[sort.field] ?? 0) - Number(b[sort.field] ?? 0)) * dir);
 }
 
-export default function KpiCards({ config, data, comparison, compact = false, hiddenLabels }: KpiCardsProps) {
+export default function KpiCards({ config, data, comparison, compact = false, hiddenLabels, extras }: KpiCardsProps) {
   const yField = Array.isArray(config.yField) ? config.yField[0] : config.yField;
   const rateField = config.rateField;
   const rows = useMemo(() => {
@@ -87,6 +99,8 @@ export default function KpiCards({ config, data, comparison, compact = false, hi
     : 'text.secondary';
   const cols = Math.max(rows.length + Number(Boolean(pairedComparison)), 1);
 
+  // Con una tarjeta más alta que las demás, todas se alinean arriba.
+  const hasExtras = rows.some((row) => Boolean(extras?.[String(row[config.xField] ?? '')]));
   const cards: DataRow[] = pairedComparison ? [...rows, { __isTotalCard: true }] : rows;
 
   return (
@@ -114,6 +128,7 @@ export default function KpiCards({ config, data, comparison, compact = false, hi
         const isTotal = row.__isTotalCard === true;
         const containerCount = row.__exportShips === undefined ? null : (JSON.parse(String(row.__exportShips)) as string[]).length;
         const color = isTotal ? '#164a8b' : config.colorByLabel ? categoryColor(label, colors) : colors[index % colors.length];
+        const extra = isTotal ? undefined : extras?.[label];
         const rateValue = rateField && !compared ? Number(row[rateField] ?? 0) : null;
 
         return (
@@ -128,7 +143,7 @@ export default function KpiCards({ config, data, comparison, compact = false, hi
               } : undefined,
               display: 'flex',
               flexDirection: 'column',
-              justifyContent: 'center',
+              justifyContent: hasExtras ? 'flex-start' : 'center',
               minWidth: 0,
               px: { xs: 1.25, xl: 1.5 },
               py: compact ? 0.75 : 1,
@@ -191,14 +206,15 @@ export default function KpiCards({ config, data, comparison, compact = false, hi
                 </Typography>
               </Stack>
             ) : (
-              <>
+              <Box sx={extra?.aside ? { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 0.75, rowGap: 0.5 } : undefined}>
+                <Box sx={{ minWidth: 0 }}>
                 <Typography
                   sx={{
                     display: 'flex',
                     alignItems: 'baseline',
                     justifyContent: 'space-between',
                     gap: 1,
-                    fontSize: { xs: '1.15rem', xl: '1.3rem' },
+                    fontSize: extra?.aside ? TWO_COLUMN_VALUE_SIZE : { xs: '1.15rem', xl: '1.3rem' },
                     fontWeight: 800,
                     color: 'text.primary',
                     lineHeight: 1,
@@ -221,7 +237,9 @@ export default function KpiCards({ config, data, comparison, compact = false, hi
                 >
                   {status ?? (isTotal ? `${config.unitLabel ?? 'lbs netas'} en total` : config.unitLabel ?? 'lbs netas')}
                 </Typography>
-              </>
+                </Box>
+                {extra?.aside}
+              </Box>
             )}
 
             {porcentaje !== null && (
@@ -246,6 +264,8 @@ export default function KpiCards({ config, data, comparison, compact = false, hi
                 </Typography>
               </Box>
             )}
+
+            {extra?.footer}
 
             {compared && (
               <Typography variant="caption" color="text.secondary" sx={{ mt: 0.35, fontSize: 10.5, lineHeight: 1.2 }}>

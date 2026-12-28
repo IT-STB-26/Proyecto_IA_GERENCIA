@@ -525,3 +525,18 @@ export interface IqfShiftWeekResponse {
   fechaFinal: string;
   dias: { dia: string; turnos: IqfShiftComparison[] }[];
 }
+
+export interface IqfRingUnitsPeriod {
+  desde: string;
+  hasta: string;
+  unidades: number;
+  sinConversionLb: number;
+}
+
+/** Unidades de aros: rango filtrado y día, semana y mes hasta la fecha final. */
+export interface IqfRingUnitsResponse {
+  rango: IqfRingUnitsPeriod;
+  dia: IqfRingUnitsPeriod;
+  semana: IqfRingUnitsPeriod;
+  mes: IqfRingUnitsPeriod;
+}

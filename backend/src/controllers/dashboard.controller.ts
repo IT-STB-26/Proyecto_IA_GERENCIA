@@ -378,6 +378,16 @@ export async function getIqfHorasTrabajadasMes(req: Request, res: Response): Pro
   ));
 }
 
+export async function getIqfArosUnidades(req: Request, res: Response): Promise<void> {
+  const filters = parseFilters(req);
+  res.json(await withTtlCache(
+    JSON.stringify(['iqf-aros-unidades:v1', filters]),
+    REPORT_CACHE_MS,
+    () => dashboardService.getIqfArosUnidades(filters),
+    req.query.refresh === 'true',
+  ));
+}
+
 export async function getIqfTurnosSemana(req: Request, res: Response): Promise<void> {
   const filters = parseFilters(req);
   res.json(await withTtlCache(

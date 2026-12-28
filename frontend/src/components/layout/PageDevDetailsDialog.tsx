@@ -296,6 +296,7 @@ const PAGE_DEV_DETAILS: Record<DashboardView, PageDevDetails> = {
         heading: 'Fórmulas y cálculos',
         bullets: [
           'Libras netas = `SUM(PesoLibras)` agrupado por proceso y turno.',
+          'Unidades de AROS (`/iqf-aros-unidades`) = `PesoLibras / (AV_Items.PesoLibras × PacketsQty) × AnillosPorMaster`, con `ITEM_RING_COUNTS_CTE` (la conversión de Exportaciones) y los mismos filtros de la tarjeta. Las libras de ítems sin conversión única se devuelven en `sinConversionLb`.',
           'Libras/hora por grupo = `SUM(PesoLibras) / (DATEDIFF(MINUTE, MIN(FechaHoraTorre), MAX(FechaHoraTorre)) / 60)`.',
           'Rendimiento del período = promedio simple de los `librasPorHora` de los grupos (`rateSum / grupos`), NO `SUM(libras) / SUM(horas)` — así lo calcula el reporte oficial. Ver `fetchIqfGroups` / `aggregate*` en `dashboard.service.ts`.',
           'Los nombres se normalizan en `normalizeIqfLine`: `IQF # 1 (Espiral)`, `IQF # 2 (Lineal)` e `IQF # 3 (Lineal)`. Se aplica tanto a rendimiento como a horas antes de agregar las celdas.',

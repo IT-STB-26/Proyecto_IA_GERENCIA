@@ -13,6 +13,22 @@ export interface NetProcessRow {
   porcentaje: number;
 }
 
+export interface IqfRingUnitsPeriod {
+  desde: string;
+  hasta: string;
+  unidades: number;
+  /** Libras de aros cuyo ítem no tiene conversión a unidades. */
+  sinConversionLb: number;
+}
+
+/** Unidades de aros: rango filtrado y día, semana y mes hasta la fecha final. */
+export interface IqfRingUnitsResponse {
+  rango: IqfRingUnitsPeriod;
+  dia: IqfRingUnitsPeriod;
+  semana: IqfRingUnitsPeriod;
+  mes: IqfRingUnitsPeriod;
+}
+
 /** Celda del reporte de libras netas por proceso, agrupada por período (día o mes). */
 export interface NetProcessPeriodRow {
   /** "YYYY-MM-DD" para diario, "YYYY-Www" para semanal, "YYYY-MM" para mensual */

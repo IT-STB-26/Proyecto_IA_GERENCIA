@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fetchClasificadoPorMaquinaHoy,
   fetchIqfLive,
+  fetchIqfRingUnits,
   fetchIqfShiftWeek,
   fetchPeladoLibrasHoy,
   fetchPeladoLive,
@@ -411,6 +412,19 @@ export function useRefreshDashboard() {
     if (error) throw new Error(error);
     await refreshActiveQueries(queryClient);
   };
+}
+
+/** Unidades de aros para la tarjeta AROS de libras netas. */
+export function useIqfRingUnits(enabled: boolean) {
+  const { filters } = useFilters();
+  return useQuery({
+    queryKey: ['iqf-aros-unidades', filters.fechaInicial, filters.fechaFinal, filters.turno],
+    queryFn: () => fetchIqfRingUnits(filters),
+    meta: manualRefreshMeta(() => fetchIqfRingUnits(filters, true)),
+    enabled: enabled && !getDateFilterError(filters),
+    staleTime: REFRESH_INTERVAL_MS,
+    refetchInterval: enabled ? REFRESH_INTERVAL_MS : false,
+  });
 }
 
 export function useIqfShiftWeek(enabled: boolean) {
