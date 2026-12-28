@@ -8,9 +8,10 @@ import { formatValue } from '../../utils/format';
 import { categoryColor } from '../../utils/categoryColors';
 
 const WSO_A_ENTERO_FACTOR = 0.65;
-type ProviderRow = { proveedor: string; libras: number; porcentaje: number; total?: boolean; hoso?: number; costo?: number };
+type ProviderRow = { proveedor: string; libras: number; porcentaje: number; total?: boolean; hoso?: number; costo?: number; costoLbCola?: number | null; costoLbEntero?: number | null };
+const optionalNumber = (value: unknown) => value === null ? null : Number(value);
 
-export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, actions, extraActions, title, subtitle, children, source, monthlySource }: { hidden: Set<string>; setHidden: Dispatch<SetStateAction<Set<string>>>; actions?: ReactNode; extraActions?: ReactNode; title?: ReactNode; subtitle?: ReactNode; children?: ReactNode; source?: WidgetSource; monthlySource?: WidgetSource }) {
+export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, actions, extraActions, title, subtitle, children, source, monthlySource, costUnit = 'cola' }: { costUnit?: 'cola' | 'entero'; hidden: Set<string>; setHidden: Dispatch<SetStateAction<Set<string>>>; actions?: ReactNode; extraActions?: ReactNode; title?: ReactNode; subtitle?: ReactNode; children?: ReactNode; source?: WidgetSource; monthlySource?: WidgetSource }) {
   const sqlQuery = useWidgetData('compra-mp-por-proveedor', undefined, !source);
   const { data, isLoading, isError, error } = source ?? sqlQuery;
   const sqlMonthly = useWidgetData('compra-mp-materia-prima', undefined, !monthlySource);
@@ -22,6 +23,7 @@ export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, 
     porcentaje: 0,
     ...(row.librasHoso !== undefined ? { hoso: Number(row.librasHoso) } : {}),
     ...(row.costoUsd !== undefined ? { costo: Number(row.costoUsd) } : {}),
+    ...(row.costoLbCola !== undefined ? { costoLbCola: optionalNumber(row.costoLbCola), costoLbEntero: optionalNumber(row.costoLbEntero) } : {}),
   })), [data]);
   const providerNames = useMemo(() => Array.from(new Set([
     ...providers.map((row) => row.proveedor),
@@ -32,9 +34,12 @@ export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, 
     const total = visible.reduce((sum, row) => sum + row.libras, 0);
     return [
       ...visible.map((row) => ({ ...row, porcentaje: total > 0 ? row.libras / total * 100 : 0 })),
-      ...(visible.length > 0 ? [{ proveedor: 'TOTAL', libras: source?.totals?.libras ?? total, porcentaje: 100, total: true, ...(source ? { hoso: source.totals?.hoso ?? visible.reduce((sum, row) => sum + (row.hoso ?? 0), 0), costo: source.totals?.costo ?? visible.reduce((sum, row) => sum + (row.costo ?? 0), 0) } : {}) }] : []),
+      ...(visible.length > 0 ? [{ proveedor: 'TOTAL', libras: source?.totals?.libras ?? total, porcentaje: 100, total: true, ...(source ? { hoso: source.totals?.hoso ?? visible.reduce((sum, row) => sum + (row.hoso ?? 0), 0), costo: source.totals?.costo ?? visible.reduce((sum, row) => sum + (row.costo ?? 0), 0), costoLbCola: source.totals?.costoLbCola, costoLbEntero: source.totals?.costoLbEntero } : {}) }] : []),
     ];
   }, [hidden, providers, source]);
+
+  // En una sola fila (lg) con muchos proveedores, los millones de libras de un año no caben al tamaño normal.
+  const tightCards = rows.length > 4 && rows.some((row) => row.libras >= 1_000_000 || (row.hoso ?? 0) >= 1_000_000);
 
   const toggleProvider = (provider: string) => {
     setHidden((current) => {
@@ -92,8 +97,11 @@ export default function MateriaPrimaProveedorCombinedCards({ hidden, setHidden, 
         <Box sx={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))'}}>{[
           {label:'WSO',value:row.libras,unit:'lbs de materia prima'},
           {label:'ENTERO',value:row.hoso ?? row.libras/WSO_A_ENTERO_FACTOR,unit:'lbs enteras (equiv.)'},
-        ].map((metric,index)=><Box key={metric.label} sx={{p:1.1,textAlign:'center',borderLeft:index?1:0,borderColor:'divider',minWidth:0}}><Typography variant="caption" fontWeight={800} color="text.secondary">{metric.label}</Typography><Typography fontWeight={800} sx={{fontSize:{xs:20,xl:22},lineHeight:1.2}}>{formatValue(metric.value)}</Typography><Typography variant="caption" color="text.secondary" sx={{fontSize:10,lineHeight:1.15,display:'block'}}>{metric.unit}</Typography></Box>)}</Box>
-        {row.costo !== undefined && <Box sx={{ px: 1.25, py: .75, textAlign: 'center', borderTop: 1, borderColor: 'divider' }}><Typography variant="caption" color="text.secondary">Costo de compra</Typography><Typography fontWeight={800} color="primary.main">{formatValue(row.costo, 'currency')}</Typography></Box>}
+        ].map((metric,index)=><Box key={metric.label} sx={{py:1.1,px:tightCards?{xs:1.1,lg:.25}:1.1,textAlign:'center',borderLeft:index?1:0,borderColor:'divider',minWidth:0}}><Typography variant="caption" fontWeight={800} color="text.secondary">{metric.label}</Typography><Typography fontWeight={800} sx={{fontSize:tightCards?{xs:20,lg:15,xl:18}:{xs:20,xl:22},lineHeight:1.2}}>{formatValue(metric.value)}</Typography><Typography variant="caption" color="text.secondary" sx={{fontSize:10,lineHeight:1.15,display:'block'}}>{metric.unit}</Typography></Box>)}</Box>
+        {row.costo !== undefined && <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', rowGap: .5, px: 1.25, py: .75, textAlign: 'center', borderTop: 1, borderColor: 'divider' }}>
+          <Box><Typography variant="caption" color="text.secondary">Costo de compra</Typography><Typography fontWeight={800} color="primary.main">{formatValue(row.costo, 'currency')}</Typography></Box>
+          {row.costoLbCola !== undefined && <Box><Typography variant="caption" color="text.secondary">{row.total ? 'Promedio' : 'Costo'} por lb {costUnit}</Typography><Typography fontWeight={800} color="primary.main">{formatValue((costUnit === 'cola' ? row.costoLbCola : row.costoLbEntero) ?? NaN, 'currency')}</Typography></Box>}
+        </Box>}
         <Box sx={{px:1.25,pb:1}}><LinearProgress variant="determinate" value={Math.min(row.porcentaje,100)} sx={{height:4,borderRadius:2,bgcolor:`${color}20`,'& .MuiLinearProgress-bar':{bgcolor:color}}}/><Typography variant="caption" fontWeight={700} sx={{color,display:'block',textAlign:'center',mt:.35,fontSize:10.5}}>{row.total?'100% del total':`${row.porcentaje.toFixed(1)}% del total`}</Typography></Box>
       </Box>})}
     </Box>}

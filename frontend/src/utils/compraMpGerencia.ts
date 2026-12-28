@@ -9,6 +9,20 @@ export function compraMpProviders(rows: CompraMpMonthlyRow[]) {
   }
   return [...groups.values()].map(row => ({ ...row, wso: row.wso / 100, hoso: row.hoso / 100, monto: row.monto / 100, sinPrecio: row.sinPrecio / 100 })).sort((a, b) => a.proveedor.localeCompare(b.proveedor, 'es'));
 }
+/**
+ * Costo promedio ponderado por libra: monto ÷ libras con precio. Las libras sin
+ * precio no tienen monto, así que incluirlas bajaría el costo artificialmente
+ * (mismo criterio de `precio_promedio_usd_lb_wso` en la API). `null` si ninguna
+ * libra tiene precio.
+ */
+export function compraMpCostPerPound(rows: CompraMpMonthlyRow[]): { cola: number | null; entero: number | null } {
+  let monto = 0; let cola = 0; let entero = 0;
+  for (const row of rows) {
+    const priced = row.lbs_wso > 0 ? Math.max(0, 1 - row.lbs_wso_sin_precio / row.lbs_wso) : 0;
+    monto += row.monto_usd; cola += row.lbs_wso * priced; entero += row.lbs_hoso * priced;
+  }
+  return { cola: cola > 0 ? monto / cola : null, entero: entero > 0 ? monto / entero : null };
+}
 export function compraMpChartRows(rows: CompraMpMonthlyRow[], unit: 'WSO' | 'HOSO') {
   const groups = new Map<string, { mes: string; proveedor: string; libras: number }>();
   for (const row of rows) {

@@ -5,5 +5,5 @@ export interface WidgetSource {
   isError: boolean;
   error: unknown;
   dataUpdatedAt?: number;
-  totals?: { libras: number; hoso: number; costo: number };
+  totals?: { libras: number; hoso: number; costo: number; costoLbCola?: number | null; costoLbEntero?: number | null };
 }
