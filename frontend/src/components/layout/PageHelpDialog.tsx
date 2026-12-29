@@ -166,7 +166,7 @@ const PAGE_HELP: Record<DashboardView, PageHelp> = {
       { title: 'Indicadores', body: 'El rendimiento es empacadas ÷ clasificadas × 100. Año y mes acumulan hasta la fecha final elegida; el período usa todo el rango. La merma es compradas menos clasificadas y puede ser negativa.' },
       { title: 'Rango de fechas', body: 'Los filtros Desde, Hasta y Mes usan la fecha de compra. Las OP se incluyen por su lote, aunque se produzcan después de la compra. Los sobrantes se contabilizan por su fecha de origen.' },
       { title: 'Gráfica', body: 'La gráfica está oculta al entrar. Mostrar gráfica permite comparar el rendimiento diario con la referencia del año.' },
-      { title: 'Tablas', body: 'En Rendimiento diario, merma = empacadas + sobrantes − compradas. Lotes clasificados muestra la talla por nombre, consumos, saldo y datos de cierre. OP empacadas muestra producto, origen y másteres. El detalle agrupa por fecha de actividad y lote de remisión: empacadas por fecha de compra, procesadas por fecha OP y merma igual a compradas menos procesadas. Puedes buscar, filtrar y ordenar; los totales usan las filas visibles.' },
+      { title: 'Tablas', body: 'En Rendimiento diario, compradas fresco = total compra − compradas IQF. Empacadas programa suma anillos, PPV y PTO; rechazo suma PD y cook; el total empacadas incluye además otros estilos, como WSO. Lotes clasificados muestra la talla por nombre, consumos, saldo y datos de cierre. OP empacadas muestra producto, origen y másteres. El detalle agrupa por fecha de actividad y lote de remisión: empacadas por fecha de compra, procesadas por fecha OP y merma igual a compradas menos procesadas. Puedes buscar, filtrar y ordenar; los totales usan las filas visibles.' },
     ],
   },
   'power-bi': {

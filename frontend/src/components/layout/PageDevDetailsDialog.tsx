@@ -521,6 +521,7 @@ const PAGE_DEV_DETAILS: Record<DashboardView, PageDevDetails> = {
         heading: 'Cálculos y consulta',
         bullets: [
           'Rendimiento = empacadas ÷ clasificadas × 100; sin base clasificada se devuelve null.',
+          'Diario: compradasIqf = AV_MateriaPrima con TipoMateria IQF; compradasFresco = compradas − compradasIqf. empacadasPrograma (ANILLOS, PPV*, PTO) y empacadasRechazo (PD, COOK) usan AV_Items.EstiloFinal; otros estilos solo suman a empacadas.',
           'Merma diaria = empacadas + sobrantes − compradas; merma del detalle = compradas − procesadas. Vs. año = rendimiento diario − rendimiento anual, en puntos porcentuales.',
           'Año y mes acumulan desde su inicio hasta fechaFinal; período usa fechaInicial y fechaFinal.',
           'GET /api/rendimientos?fechaInicial=YYYY-MM-DD&fechaFinal=YYYY-MM-DD devuelve indicadores, diario, lotes, ordenes y detalle.',

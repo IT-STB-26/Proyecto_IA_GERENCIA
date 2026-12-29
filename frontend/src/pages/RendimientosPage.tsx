@@ -18,13 +18,15 @@ import { getDateFilterError } from '../utils/dateFilters';
 type Totals = { clasificadas: number; compradas: number; empacadas: number; sobrantes: number; rendimiento: number | null; merma: number };
 type DataRow = Record<string, string | number | null>;
 type Report = { anio: Totals; mes: Totals; periodo: Totals; lagunas: number; diario: DataRow[]; lotes: DataRow[]; ordenes: DataRow[]; detalle: DataRow[]; actualizado: string };
-type Column = { key: string; label: string; kind?: 'date' | 'datetime' | 'number' | 'classified' | 'percent' | 'integer' };
+type Column = { key: string; label: string; group?: string; kind?: 'date' | 'datetime' | 'number' | 'classified' | 'percent' | 'integer' };
 const views: { label: string; key: 'diario' | 'lotes' | 'ordenes' | 'detalle'; columns: Column[] }[] = [
   { label: 'Rendimiento diario', key: 'diario', columns: [
-    { key: 'fecha', label: 'Fecha de compra', kind: 'date' }, { key: 'clasificadas', label: 'Clasificadas (lb)', kind: 'classified' },
-    { key: 'compradas', label: 'Compradas (lb)', kind: 'number' }, { key: 'empacadas', label: 'Empacadas (lb)', kind: 'number' },
-    { key: 'sobrantes', label: 'Sobrantes (lb)', kind: 'number' }, { key: 'rendimiento', label: 'Rendimiento', kind: 'percent' },
-    { key: 'merma', label: 'Merma (lb)', kind: 'number' },
+    { key: 'fecha', label: 'Fecha de compra', kind: 'date' }, { key: 'clasificadas', label: 'Clasificadas', kind: 'classified' },
+    { key: 'compradasFresco', label: 'Fresco', group: 'Compradas', kind: 'number' }, { key: 'compradasIqf', label: 'IQF', group: 'Compradas', kind: 'number' },
+    { key: 'compradas', label: 'Total', group: 'Compradas', kind: 'number' },
+    { key: 'empacadasPrograma', label: 'Programa', group: 'Empacadas', kind: 'number' }, { key: 'empacadasRechazo', label: 'Rechazo', group: 'Empacadas', kind: 'number' },
+    { key: 'empacadas', label: 'Total', group: 'Empacadas', kind: 'number' },
+    { key: 'sobrantes', label: 'Sobrantes', kind: 'number' }, { key: 'rendimiento', label: 'Rendimiento', kind: 'percent' },
   ] },
   { label: 'Lotes clasificados', key: 'lotes', columns: [
     { key: 'codigoLote', label: 'Código de lote' }, { key: 'fecha', label: 'Fecha', kind: 'date' },
@@ -61,6 +63,8 @@ function display(value: string | number | null | undefined, kind?: Column['kind'
   return String(value);
 }
 
+/** Alto de la fila de grupos; la segunda fila de encabezados queda fija justo debajo. */
+const GROUP_ROW_HEIGHT = 32;
 const isNumeric = (column: Column) => Boolean(column.kind && !['date', 'datetime'].includes(column.kind));
 
 export default function RendimientosPage(_props: { userId: string }) {
@@ -96,8 +100,21 @@ export default function RendimientosPage(_props: { userId: string }) {
   const classified = sums('clasificadas'), packed = sums('empacadas');
   const rate = classified > 0 ? packed / classified * 100 : null;
   const totals: DataRow = { clasificadas: classified, compradas: sums('compradas'), empacadas: packed, sobrantes: sums('sobrantes'),
+    compradasFresco: sums('compradasFresco'), compradasIqf: sums('compradasIqf'),
+    empacadasPrograma: sums('empacadasPrograma'), empacadasRechazo: sums('empacadasRechazo'),
     consumidas: sums('consumidas'), saldo: sums('saldo'), masteres: sums('masteres'),
     merma: sums('merma'), procesadas: sums('procesadas'), rendimiento: rate };
+  const otherPacked = view.key === 'diario' ? packed - sums('empacadasPrograma') - sums('empacadasRechazo') : 0;
+  const grouped = view.columns.some(column => column.group);
+  const headerCell = (column: Column, rowSpan = 1) => {
+    const fullLabel = column.group ? `${column.group} ${column.label.toLowerCase()}` : column.label;
+    return <TableCell key={column.key} rowSpan={rowSpan} align={isNumeric(column) ? 'right' : 'left'} sx={{ fontWeight: 800, whiteSpace: 'nowrap', ...(column.group && { top: GROUP_ROW_HEIGHT }) }}>
+      <Stack direction="row" alignItems="center" justifyContent={isNumeric(column) ? 'flex-end' : 'flex-start'} spacing={.25}>
+        <TableSortLabel active={sort.key === column.key} direction={sort.key === column.key ? sort.direction : 'asc'} onClick={() => setSort({ key: column.key, direction: sort.key === column.key && sort.direction === 'asc' ? 'desc' : 'asc' })}>{column.label}</TableSortLabel>
+        <ColumnFilter key={`${view.key}-${column.key}`} label={fullLabel} options={columnFilterOptions(source.map(row => display(row[column.key], column.kind)))} selected={columnFilters[column.key] ?? []} onChange={values => setColumnFilters(current => ({ ...current, [column.key]: values }))} />
+      </Stack>
+    </TableCell>;
+  };
   const cards = [
     { label: 'Rendimiento del año', value: data?.anio.rendimiento, percent: true, detail: `Empacadas / clasificadas · ${filters.fechaFinal.slice(0, 4)}` },
     { label: 'Rendimiento del mes', value: data?.mes.rendimiento, percent: true, detail: `Empacadas / clasificadas · ${dayjs(filters.fechaFinal).format('MMMM YYYY')}` },
@@ -142,13 +159,17 @@ export default function RendimientosPage(_props: { userId: string }) {
         </Box>
       </Collapse>
       {query.isPending && !dateError ? <Box sx={{ p: 5, textAlign: 'center' }}><CircularProgress /></Box> : <TableContainer sx={{ maxHeight: 560 }}>
-        <Table stickyHeader size="small" sx={{ minWidth: 1050, '& td': { fontVariantNumeric: 'tabular-nums' } }}>
-          <TableHead><TableRow>{view.columns.map(column => <TableCell key={column.key} align={isNumeric(column) ? 'right' : 'left'} sx={{ fontWeight: 800, whiteSpace: 'nowrap' }}>
-            <Stack direction="row" alignItems="center" justifyContent={isNumeric(column) ? 'flex-end' : 'flex-start'} spacing={.25}>
-              <TableSortLabel active={sort.key === column.key} direction={sort.key === column.key ? sort.direction : 'asc'} onClick={() => setSort({ key: column.key, direction: sort.key === column.key && sort.direction === 'asc' ? 'desc' : 'asc' })}>{column.label}</TableSortLabel>
-              <ColumnFilter key={`${view.key}-${column.key}`} label={column.label} options={columnFilterOptions(source.map(row => display(row[column.key], column.kind)))} selected={columnFilters[column.key] ?? []} onChange={values => setColumnFilters(current => ({ ...current, [column.key]: values }))} />
-            </Stack>
-          </TableCell>)}</TableRow></TableHead>
+        <Table stickyHeader size="small" sx={{ minWidth: grouped ? 0 : 1050, '& td': { fontVariantNumeric: 'tabular-nums' },
+          ...(grouped && { '& th, & td': { px: 1 }, '& th': { borderRight: 1, borderRightColor: 'divider' }, '& th .MuiTableSortLabel-icon': { mx: 0, fontSize: 14 },
+            '& th .MuiTableSortLabel-root:not(.Mui-active) .MuiTableSortLabel-icon': { display: 'none' }, '& th .MuiIconButton-root': { p: .25 }, '& th .MuiIconButton-root svg': { fontSize: 16 } }) }}>
+          <TableHead>
+            <TableRow>{view.columns.map((column, index) => {
+              if (!column.group) return headerCell(column, grouped ? 2 : 1);
+              if (view.columns[index - 1]?.group === column.group) return null;
+              return <TableCell key={column.group} colSpan={view.columns.filter(item => item.group === column.group).length} align="center" sx={{ fontWeight: 800, height: GROUP_ROW_HEIGHT, boxSizing: 'border-box', py: 0 }}>{column.group}</TableCell>;
+            })}</TableRow>
+            {grouped && <TableRow>{view.columns.filter(column => column.group).map(column => headerCell(column))}</TableRow>}
+          </TableHead>
           <TableBody>{rows.length === 0 ? <TableRow><TableCell colSpan={view.columns.length} align="center" sx={{ py: 5 }}>No hay datos para el rango y los filtros seleccionados.</TableCell></TableRow> : rows.map((row, index) => <TableRow key={`${view.key}-${index}`} hover>{view.columns.map(column => <TableCell key={column.key} align={isNumeric(column) ? 'right' : 'left'} sx={{ whiteSpace: column.key === 'descripcion' ? 'normal' : 'nowrap' }}>{display(row[column.key], column.kind)}</TableCell>)}</TableRow>)}
           </TableBody>
           <TableFooter>
@@ -156,7 +177,7 @@ export default function RendimientosPage(_props: { userId: string }) {
           </TableFooter>
         </Table>
       </TableContainer>}
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', p: 1.5 }}>{rows.length} filas de {source.length} · {data ? `Actualizado ${dayjs(data.actualizado).format('DD-MMM-YYYY HH:mm')}` : 'Sin actualizar'}</Typography>
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', p: 1.5 }}>{rows.length} filas de {source.length} · {grouped ? 'Pesos en libras · ' : ''}{data ? `Actualizado ${dayjs(data.actualizado).format('DD-MMM-YYYY HH:mm')}` : 'Sin actualizar'}{otherPacked > 0.005 ? ` · Total empacadas incluye ${number(otherPacked)} lb de otros estilos (como WSO), fuera de programa y rechazo` : ''}</Typography>
     </Paper>
   </Stack>;
 }

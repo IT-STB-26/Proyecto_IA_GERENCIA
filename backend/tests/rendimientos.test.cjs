@@ -13,21 +13,22 @@ const purchases = [
 ];
 const ops = [
   { CodigoLote: '301126-ANTERIOR', OrdenProduccion: '0', FechaProduccion: '2026-12-02', Finca: 'A', Laguna: '9', Ciclo: '426', LoteRemision: 9, Empacadas: 500 },
-  { CodigoLote: '011226-A', OrdenProduccion: '1', FechaProduccion: '2026-12-05', TipoOP: 'RECEPCION', CodigoItem: 'FFIRSF-61/65', DescripcionItem: 'Producto 1', Finca: 'A', Laguna: '1', Ciclo: '526', LoteRemision: 1, Masteres: 112, Empacadas: 34236.4452 },
-  { CodigoLote: '041226-B', OrdenProduccion: '2', FechaProduccion: '2026-12-06', Finca: 'B', Laguna: '1', Ciclo: '326', LoteRemision: 2, Masteres: 122, Empacadas: 35451.7322 },
+  { CodigoLote: '011226-A', OrdenProduccion: '1', FechaProduccion: '2026-12-05', TipoOP: 'RECEPCION', CodigoItem: 'FFIRSF-61/65', DescripcionItem: 'Producto 1', Finca: 'A', Laguna: '1', Ciclo: '526', LoteRemision: 1, Masteres: 112, EstiloFinal: 'PPV-UK', Empacadas: 34236.4452 },
+  { CodigoLote: '041226-B', OrdenProduccion: '2', FechaProduccion: '2026-12-06', Finca: 'B', Laguna: '1', Ciclo: '326', LoteRemision: 2, Masteres: 122, EstiloFinal: 'PD', Empacadas: 35451.7322 },
   { CodigoLote: 'SIN-LOTE', OrdenProduccion: '3', Empacadas: 999999 },
 ];
 const stub = (path, exports) => { require.cache[require.resolve(path)] = { exports }; };
 stub('../dist/services/stb.service', { runStbQuery: async (query, params) => { calls.push({ query, params }); return lots; } });
 stub('../dist/services/sql.service', { runQuery: async (query, params) => {
   calls.push({ query, params });
+  if (query.includes("TipoMateria='IQF'")) return [{ Fecha: '2026-12-01', CompradasIqf: 440.92 }];
   if (query.includes('AV_MateriaPrima')) return purchases;
   if (query.includes('AV_OrdenesProduccion_TotalLibras')) return ops;
   if (query.includes('CierresFechasCompras')) return [{ Desde: '2026-12-04', Hasta: '2026-12-04' }];
   if (query.includes('SobrantesMasteres')) return [{ Fecha: '2026-12-09', Sobrantes: 363.29 }];
   throw new Error('Fuente inesperada');
 } });
-const { getRendimientosProduccion, yieldTotals } = require('../dist/services/rendimientos.service');
+const { getRendimientosProduccion, packedCategory, yieldTotals } = require('../dist/services/rendimientos.service');
 const close = (a, b) => assert.ok(Math.abs(a - b) < 0.000001, `${a} != ${b}`);
 
 test('cuadra los días de la captura y conserva el lote de compra aunque la OP se produzca después', async () => {
@@ -67,6 +68,22 @@ test('año y mes usan su propio inicio, y las cuatro tablas respetan el período
   const lastCall = calls.at(-1);
   assert.equal(lastCall.params.find(param => param.name === 'desde').value, '2026-01-01');
   assert.equal(lastCall.params.find(param => param.name === 'hasta').value, '2026-12-21');
+});
+
+test('diario separa fresco, IQF, programa y rechazo sin cambiar los totales', async () => {
+  const { diario } = await getRendimientosProduccion('2026-12-01', '2026-12-21');
+  const first = diario[0], fourth = diario.find(row => row.fecha === '2026-12-04');
+  close(first.compradasFresco, 42254.08);
+  close(first.compradasIqf, 440.92);
+  assert.equal(first.compradas, 42695);
+  close(first.empacadasPrograma, 34236.4452);
+  assert.equal(first.empacadasRechazo, 0);
+  assert.equal(fourth.compradasFresco, 41433);
+  assert.equal(fourth.empacadasPrograma, 0);
+  close(fourth.empacadasRechazo, 35451.7322);
+  ['ANILLOS', 'PPV', 'PPV-UK', 'PPV-FR', 'PTO'].forEach(style => assert.equal(packedCategory(style), 'programa'));
+  ['PD', 'COOK'].forEach(style => assert.equal(packedCategory(style), 'rechazo'));
+  ['WSO', 'PUD', ''].forEach(style => assert.equal(packedCategory(style), null));
 });
 
 test('sin clasificadas no inventa un porcentaje y conserva merma negativa', () => {

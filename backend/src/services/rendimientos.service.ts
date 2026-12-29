@@ -7,7 +7,16 @@ export interface YieldTotals {
   clasificadas: number; compradas: number; empacadas: number; sobrantes: number;
   rendimiento: number | null; merma: number;
 }
-export interface YieldDay extends YieldTotals { fecha: string; vsAnio: number | null }
+export interface YieldDay extends YieldTotals {
+  fecha: string; vsAnio: number | null;
+  compradasFresco: number; compradasIqf: number; empacadasPrograma: number; empacadasRechazo: number;
+}
+/** Programa = anillos + PPV (todas sus variantes) + PTO; rechazo = PD + cook. Otros estilos (WSO) solo suman al total. */
+export function packedCategory(estilo: string): 'programa' | 'rechazo' | null {
+  const value = estilo.trim().toUpperCase();
+  if (value === 'ANILLOS' || value === 'PTO' || /^PPV(-|$)/.test(value)) return 'programa';
+  return value === 'PD' || value === 'COOK' ? 'rechazo' : null;
+}
 const date = (row: SqlRow, key: string) => {
   const value = row[key];
   return value instanceof Date ? value.toISOString().slice(0, 10) : pickString(row, key).slice(0, 10);
@@ -23,7 +32,7 @@ export async function getRendimientosProduccion(fechaInicial: string, fechaFinal
   const params = [{ name: 'desde', type: sql.Date, value: desde }, { name: 'hasta', type: sql.Date, value: fechaFinal }];
   // Las libras del lote de compra son la base clasificada del reporte original.
   // Cada origen se consulta por separado para evitar multiplicar pesos al unir OP.
-  const [lotRows, purchaseRows, opRows, remainderRows, closureRows] = await Promise.all([
+  const [lotRows, purchaseRows, opRows, remainderRows, closureRows, iqfRows] = await Promise.all([
     runStbQuery(`SELECT CONVERT(varchar(10),l.Fecha,23) Fecha,l.CodigoLote,l.FincaPBI Finca,l.LagunaPBI Laguna,
       t.NOMBRE_TALLA Talla,l.LibrasAdquiridas Clasificadas,l.LibrasConsumidas Consumidas,l.LibrasSaldo Saldo,
       l.Estado,l.TipoCierre,CONVERT(varchar(23),l.FechaCierre,126) FechaCierre,
@@ -39,10 +48,11 @@ export async function getRendimientosProduccion(fechaInicial: string, fechaFinal
       GROUP BY mp.FechaProduccion,lr.Finca,lr.Laguna,lr.Ciclo,op.FkLoteRemision`, params),
     runQuery(`SELECT op.OrdenProduccion,CONVERT(varchar(10),op.FechaProduccion,23) FechaProduccion,
       LTRIM(RTRIM(op.LoteProduccion)) CodigoLote,op.CodigoItem,op.DescripcionItem,op.TotalLibras Empacadas,
-      a.TipoOP,a.Finca,a.Laguna,a.Ciclo,op.FkLoteRemision LoteRemision,
+      a.TipoOP,a.Finca,a.Laguna,a.Ciclo,op.FkLoteRemision LoteRemision,i.EstiloFinal,
       (SELECT COUNT(DISTINCT s.FkMaster) FROM dbo.Seriales s WHERE s.FkOrdenProduccion=op.IdOrdenProduccion) Masteres
       FROM dbo.AV_OrdenesProduccion_TotalLibras op
       LEFT JOIN dbo.AV_OrdenesProduccion a ON a.IdOrdenProduccion=op.IdOrdenProduccion
+      LEFT JOIN dbo.AV_Items i ON i.IdItem=op.fkItem
       WHERE (SUBSTRING(op.LoteProduccion,5,2) BETWEEN SUBSTRING(CONVERT(varchar(10),@desde,23),3,2) AND SUBSTRING(CONVERT(varchar(10),@hasta,23),3,2)
         OR (op.FechaProduccion>=@desde AND op.FechaProduccion<DATEADD(day,1,@hasta)))
         AND op.LoteProduccion LIKE '[0-9][0-9][0-9][0-9][0-9][0-9]-%' ORDER BY op.FechaProduccion,op.OrdenProduccion`, params),
@@ -50,6 +60,8 @@ export async function getRendimientosProduccion(fechaInicial: string, fechaFinal
       WHERE Anulado=0 AND FechaOrigen>=@desde AND FechaOrigen<DATEADD(day,1,@hasta) GROUP BY FechaOrigen`, params),
     runQuery(`SELECT CONVERT(varchar(10),FechaInicio,23) Desde,CONVERT(varchar(10),FechaFinal,23) Hasta
       FROM dbo.CierresFechasCompras WHERE FechaInicio<DATEADD(day,1,@hasta) AND FechaFinal>=@desde`, params),
+    runQuery(`SELECT CONVERT(varchar(10),FechaProduccion,23) Fecha,SUM(PesoLibras) CompradasIqf FROM dbo.AV_MateriaPrima
+      WHERE TipoMateria='IQF' AND FechaProduccion>=@desde AND FechaProduccion<DATEADD(day,1,@hasta) GROUP BY FechaProduccion`, params),
   ]);
   const lotByCode = new Map(lotRows.map(row => [pickString(row, 'CodigoLote').trim(), row]));
   const ops = opRows.flatMap(row => {
@@ -66,6 +78,18 @@ export async function getRendimientosProduccion(fechaInicial: string, fechaFinal
   purchaseRows.forEach(row => { day(date(row, 'Fecha')).compradas += pickNumber(row, 'Compradas'); });
   ops.forEach(row => { day(row.fecha).empacadas += row.empacadas; });
   remainderRows.forEach(row => { day(date(row, 'Fecha')).sobrantes += pickNumber(row, 'Sobrantes'); });
+  // El total comprado ya incluye lo congelado como IQF; fresco es el resto.
+  const iqfByDay = new Map(iqfRows.map(row => [date(row, 'Fecha'), pickNumber(row, 'CompradasIqf')]));
+  const packedByDay = new Map<string, { programa: number; rechazo: number }>();
+  opRows.forEach(row => {
+    const lot = lotByCode.get(pickString(row, 'CodigoLote').trim());
+    const category = packedCategory(pickString(row, 'EstiloFinal'));
+    if (!lot || !category) return;
+    const fecha = date(lot, 'Fecha');
+    const packed = packedByDay.get(fecha) ?? { programa: 0, rechazo: 0 };
+    packed[category] += pickNumber(row, 'Empacadas');
+    packedByDay.set(fecha, packed);
+  });
   const summary = (start: string) => {
     const sums = [...daily].filter(([fecha]) => fecha >= start && fecha <= fechaFinal).reduce((s, [, r]) => ({ clasificadas: s.clasificadas + r.clasificadas, compradas: s.compradas + r.compradas, empacadas: s.empacadas + r.empacadas, sobrantes: s.sobrantes + r.sobrantes }), { clasificadas: 0, compradas: 0, empacadas: 0, sobrantes: 0 });
     return yieldTotals(sums.clasificadas, sums.compradas, sums.empacadas, sums.sobrantes);
@@ -73,7 +97,9 @@ export async function getRendimientosProduccion(fechaInicial: string, fechaFinal
   const anio = summary(yearStart), mes = summary(monthStart), periodo = summary(fechaInicial);
   const diario: YieldDay[] = [...daily].filter(([fecha]) => fecha >= fechaInicial && fecha <= fechaFinal).sort(([a], [b]) => a.localeCompare(b)).map(([fecha, r]) => {
     const totals = yieldTotals(r.clasificadas, r.compradas, r.empacadas, r.sobrantes);
-    return { fecha, ...totals, merma: r.empacadas + r.sobrantes - r.compradas, vsAnio: totals.rendimiento !== null && anio.rendimiento !== null ? totals.rendimiento - anio.rendimiento : null };
+    const compradasIqf = iqfByDay.get(fecha) ?? 0, packed = packedByDay.get(fecha);
+    return { fecha, ...totals, compradasFresco: r.compradas - compradasIqf, compradasIqf,
+      empacadasPrograma: packed?.programa ?? 0, empacadasRechazo: packed?.rechazo ?? 0, merma: r.empacadas + r.sobrantes - r.compradas, vsAnio: totals.rendimiento !== null && anio.rendimiento !== null ? totals.rendimiento - anio.rendimiento : null };
   });
   const selectedOps = ops.filter(row => row.fecha >= fechaInicial && row.fecha <= fechaFinal);
   const packedByLot = new Map<string, number>();
